@@ -24,7 +24,7 @@ if ($Start) {
     $said = Join-Path $logDir 'launch.log'
     $more = @($StartArgs -split ',' | Where-Object { $_ } | ForEach-Object { if ($_ -match '^\d+$') { $_ } else { "-$_" } })
     $ErrorActionPreference = 'Continue'
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'launch2.ps1') @more *>&1 | ForEach-Object { "$_" } | Out-File -FilePath $said -Encoding utf8
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'vice-launch.ps1') @more *>&1 | ForEach-Object { "$_" } | Out-File -FilePath $said -Encoding utf8
     $ErrorActionPreference = 'Stop'
     # the start script ends with an `exit <code>` line once larp ran; without one it stopped before, and why is in its last lines
     $lines = @(Get-Content $said -ErrorAction SilentlyContinue)
@@ -67,7 +67,7 @@ $logsDir = Join-Path $Root 'logs'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 # the start script: launch2.ps1 where it is beside this file (it knows the launcher's own options, the
 # benchmark's start and the shaders built ahead), else the package's launch.ps1
-$launch = Join-Path $PSScriptRoot 'launch2.ps1'
+$launch = Join-Path $PSScriptRoot 'vice-launch.ps1'
 if (-not (Test-Path $launch)) { $launch = Join-Path $PSScriptRoot 'launch.ps1' }
 $launchKnows = (Test-Path $launch) -and ((Get-Content $launch -Raw) -match 'BenchRuns')
 
@@ -141,6 +141,26 @@ function For-Card($r) { -not $r.soon -and (-not $r.card -or $r.card -eq $vendor)
 
 # --- the options and what the files say now ---
 $data = Get-Content (Join-Path $PSScriptRoot 'launcher-options.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+function Camera-Option($key, $label, $hint, $default) {
+    [pscustomobject]@{
+        k=$key; src='launcher'; l=$label; a=$hint; dflt=$default
+        c=@('off','on'); restart=$true
+    }
+}
+$displayTab = $data.tabs | Where-Object name -eq 'Display'
+$displayTab.sections[0].rows = @(
+    Camera-Option 'hdr' 'HDR10 output' 'Enable HDR in Windows first. LARP falls back to SDR if the display is in SDR mode.' 'off'
+) + $displayTab.sections[0].rows
+$graphicsTab = $data.tabs | Where-Object name -eq 'Graphics'
+$graphicsTab.sections = @(
+    [pscustomobject]@{
+        name='Camera effects'
+        rows=@(
+            Camera-Option 'speed_vignette' 'Speed vignette' 'Darken the edges at high speed. Turning this off also changes exposure metering while driving fast.' 'on'
+            Camera-Option 'aim_vignette' 'Aim vignette' 'Darken the edges while aiming. Turning this off also changes exposure metering while aiming.' 'on'
+        )
+    }
+) + $graphicsTab.sections
 $classicKeys = @{
     move_up = 'W'
     move_down = 'S'
