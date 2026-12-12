@@ -1,4 +1,4 @@
-﻿# Modified 2026-12-12: Vice City theme and keyboard editor. GPL-3.0. Based on iceboerg00/larp-amd amd-4.7.
+﻿# Modified 2026-12-12: Vice City theme and keyboard editor. GPL-3.0. Based on iceboerg00/larp-amd amd-4.7.1.
 # The new launcher window (WPF, Windows PowerShell 5.1): the Play page, the benchmark, every option of the
 # in-game menu (F10), the keys, the fixes of options.ini and the tools, with a search over all options.
 # The options and their values come from launcher-options.json beside this file, made from the game's
@@ -1272,21 +1272,32 @@ function Run-Tool([string]$what) {
             $script:moving = @{ to = $to; proc = (Start-Process robocopy.exe -ArgumentList "`"$from`"", "`"$to`"", '/E', '/MOVE', '/R:1', '/W:1', '/NFL', '/NDL' -PassThru) }
         }
         'logszip' {
-            # logs\*.log, options.ini and the game's settings in one zip, the Windows user name taken out
-            $files = @(Get-ChildItem $logsDir -Filter *.log -ErrorAction SilentlyContinue)
-            $files += @(Get-Item $ini, $state -ErrorAction SilentlyContinue)
-            $files += @(Get-ChildItem (Join-Path $Root 'data') -Recurse -Include settings.ini, crashes.log -ErrorAction SilentlyContinue)
-            if (-not $files.Count) { Say 'No logs yet: start the game once.'; return }
-            $tmp = Join-Path $env:TEMP ('larp-logs-' + [guid]::NewGuid().ToString('n')); New-Item -ItemType Directory -Force $tmp | Out-Null
-            foreach ($f in $files) {
-                $text = [IO.File]::ReadAllText($f.FullName).Replace("\Users\$env:USERNAME", '\Users\<user>').Replace("/Users/$env:USERNAME", '/Users/<user>')
-                [IO.File]::WriteAllText((Join-Path $tmp $f.Name), $text)
+            # logs\*.log and *.err (the game's own lines are in play.log.err while it runs or after a hard stop),
+            # options.ini and the game's settings in one zip, the Windows user name taken out. A file that cannot be
+            # read (the game still holds it) says so in its place; nothing here may end the launcher.
+            try {
+                $files = @(Get-ChildItem $logsDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\.(log|err)$' })
+                $files += @(Get-Item $ini, $state -ErrorAction SilentlyContinue)
+                $files += @(Get-ChildItem (Join-Path $Root 'data') -Recurse -Include settings.ini, crashes.log -ErrorAction SilentlyContinue)
+                if (-not $files.Count) { Say 'No logs yet: start the game once.'; return }
+                $tmp = Join-Path $env:TEMP ('larp-logs-' + [guid]::NewGuid().ToString('n')); New-Item -ItemType Directory -Force $tmp | Out-Null
+                foreach ($f in $files) {
+                    $text = try {
+                        $fs = [IO.File]::Open($f.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+                        try { $sr = New-Object IO.StreamReader($fs); $sr.ReadToEnd() } finally { $fs.Dispose() }
+                    } catch { "not read: $($_.Exception.Message)" }
+                    $text = ([string]$text).Replace("\Users\$env:USERNAME", '\Users\<user>').Replace("/Users/$env:USERNAME", '/Users/<user>')
+                    [IO.File]::WriteAllText((Join-Path $tmp $f.Name), $text)
+                }
+                [IO.File]::WriteAllText((Join-Path $tmp 'system-info.txt'), (System-Info))
+                $made = Join-Path $Root ('larp-logs-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.zip')
+                Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $made -Force
+                Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+                Start-Process explorer.exe "/select,`"$made`""
+            } catch {
+                Say "The logs could not be zipped: $($_.Exception.Message)`nThe logs folder opens instead: attach play.log from it."
+                try { New-Item -ItemType Directory -Force $logsDir | Out-Null; Start-Process explorer.exe $logsDir } catch { }
             }
-            [IO.File]::WriteAllText((Join-Path $tmp 'system-info.txt'), (System-Info))
-            $made = Join-Path $Root ('larp-logs-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.zip')
-            Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $made -Force
-            Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
-            Start-Process explorer.exe "/select,`"$made`""
         }
         'sysinfo' { [Windows.Clipboard]::SetText((System-Info)); Say 'Copied. Paste it into your report.' }
         'logs' { New-Item -ItemType Directory -Force $logsDir | Out-Null; Start-Process explorer.exe $logsDir }

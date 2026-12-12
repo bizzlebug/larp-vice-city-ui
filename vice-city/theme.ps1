@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $bin = Join-Path (Split-Path $PSScriptRoot) 'bin'
 $file = Join-Path $bin 'launcher2.ps1'
 $backup = "$file.vice-original"
-$stock = 'C96E773347E96945BBDEA53145B75A24B032D2CBBE69CDAA525E144DCACBF978'
+$stock = '0E3A027762994726009916E2F83E27119EF393C860548A4F42055B1255B68F97'
 $current = (Get-FileHash $file).Hash
 if ($Restore) {
     if ((Get-FileHash $backup).Hash -ne $stock -or $current -ne (Get-Content "$backup.hash" -Raw).Trim()) {
@@ -17,7 +17,7 @@ if ($Restore) {
     Write-Output 'Original launcher restored.'
     return
 }
-if ($current -ne $stock) { throw 'Requires the unmodified Windows AMD 4.7 launcher.' }
+if ($current -ne $stock) { throw 'Requires the unmodified Windows AMD 4.7.1 launcher.' }
 if ((Test-Path $backup) -and (Get-FileHash $backup).Hash -ne $stock) { throw 'Unexpected backup file.' }
 $content = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'launcher2.ps1'))
 foreach ($asset in 'vice-logo.png','vice-sunset.png') {
