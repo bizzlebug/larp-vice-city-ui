@@ -1,12 +1,26 @@
-# Vice City UI 1.5.0 for LARP AMD 4.7.3
+# Vice City UI 1.5.1 for LARP AMD 4.7.3
 
-**[Download the standard launcher](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.0/Vice-City-UI-1.5.0.zip)** · [Install](#install) · [Upgrade](#upgrading) · [Recover bindings](#recover-existing-bindings) · [Release notes and checksum](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.0)
+**[Download the standard launcher](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.1/Vice-City-UI-1.5.1.zip)** · [Install](#install) · [Upgrade](#upgrading) · [Recover bindings](#recover-existing-bindings) · [Save Manager](#save-manager) · [Release notes and checksum](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.1)
 
 ![Play page showing the active pipeline experiment on AMD 4.7.3](Play473.png)
 
-An unofficial Windows launcher for the [original AMD 4.7.3 Windows package](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3). The standard download includes the launcher and its companion executable. It contains no game files or trainer components. The [optional story trainer edition](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.0-trainer) has its own source, download and setup instructions.
+An unofficial Windows launcher for the [original AMD 4.7.3 Windows package](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3). The standard download includes the launcher and its companion executable. It contains no game files or trainer components. The [optional story trainer edition](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.1-trainer) has its own source, download and setup instructions.
 
-## What changed
+## Save Manager
+
+![Named save archives with notes and an automatic backup, using sample data](SaveManager473.png)
+
+Save in the game and close it. Open **Save Manager** in the launcher and choose **+ New archive**. Give the archive a name and optional notes about your mission, location or test. **Rename** edits either field later. Search by name, notes, date or slot ID. The list also shows when each archive was created, the files it contains and its size.
+
+Each archive keeps the entire set of slots and the matching profile storage together. It copies both `saves` and `storage` from `data\7952987A` into `save-archives` beside `launcher.cmd`. Names and notes stay in the archive metadata. The game's own filenames and 15-slot menu stay the same. You can keep more than 15 archives as long as you have disk space.
+
+**Restore** asks for confirmation, checks the archive and automatically backs up the current set before replacing it. To undo, select **Automatic** and restore the backup from just before the change. If the launcher reports an interrupted restore, keep the game closed and preserve both the current data and the entire archive folder for recovery.
+
+Use the standard data location. Custom DATA_DIR settings and linked save folders are unsupported. When moving installations, copy the entire `save-archives` folder along with your game data. Keep a separate backup on another drive for protection against disk failure.
+
+Thanks to [GnarlySloth for the archive request](https://github.com/iceboerg00/larp-amd/issues/1155). Verification so far covers offline file restores and the launcher interface. Loading restored progress in-game still needs testing.
+
+## Controls and graphics
 
 - **Recover missing controls.** See the active file, import earlier keyboard and mouse bindings, and review changes before saving. Thanks to [massa-bixo for testing Pattern 2 and finding the file conflict](https://github.com/iceboerg00/larp-amd/issues/1143#issuecomment-7665380519).
 - **Test four graphics changes separately.** All start off. The Play page shows which experiments are selected. **Turn all off** clears them together.
@@ -15,7 +29,7 @@ An unofficial Windows launcher for the [original AMD 4.7.3 Windows package](http
 ## Install
 
 1. Close the game and launcher. Back up your settings and saves. Use a clean LARP AMD **4.7.3** Windows installation.
-2. Extract **Vice-City-UI-1.5.0.zip** from the release assets. Keep the entire `vice-city` folder next to `launcher.cmd`. GitHub’s automatic source archives omit compiled programs.
+2. Extract **Vice-City-UI-1.5.1.zip** from the release assets. Keep the entire `vice-city` folder next to `launcher.cmd`. GitHub’s automatic source archives omit compiled programs.
 3. In PowerShell, from the folder containing `launcher.cmd`, run
 
 ~~~powershell
@@ -26,7 +40,7 @@ Open `launcher.cmd`. The installer verifies the original launcher and options ta
 
 ## Upgrading
 
-**Updating LARP itself?** Keep the old folder as a backup. Install stock 4.7.3 in a new folder. With the game closed, copy your `data` folder, including both saves and storage, and your cache and settings as needed. If your old bindings only exist in `bin\controls.ini`, copy that one file to the new installation’s `bin` folder. Leave the old binaries behind. Then follow [Install](#install).
+**Updating LARP itself?** Keep the old folder as a backup. Install stock 4.7.3 in a new folder. With the game closed, copy your `data` folder, including both saves and storage, your entire `save-archives` folder if present, and your cache and settings as needed. If your old bindings only exist in `bin\controls.ini`, copy that one file to the new installation’s `bin` folder. Leave the old binaries behind. Then follow [Install](#install).
 
 **Already running a theme on 4.7.3?** [Restore it](#restore-before-upgrading) using its own installer before replacing the old `vice-city` folder. Keep a backup of that folder until the upgrade is complete.
 
@@ -96,18 +110,18 @@ The script verifies the installed launcher and backup before restoring the origi
 
 ## Build and verification
 
-The packaged companion is built from [the standard runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.0-standard). Follow the [Windows build instructions](https://github.com/bizzlebug/larp-amd/blob/vice-ui-1.5.0-standard/tools/vice-city/README.md#build-and-install) in a neutral build directory. Use the exact source tag and the `vice-city` scripts from this UI release.
+Save Manager runs in the launcher. The runtime binaries are unchanged from 1.5.0. The packaged companion is built from [the standard runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.1-standard). Follow the [Windows build instructions](https://github.com/bizzlebug/larp-amd/blob/vice-ui-1.5.1-standard/tools/vice-city/README.md#build-and-install) in a neutral build directory. Use the exact source tag and the `vice-city` scripts from this UI release.
 
 For an offline installation and restore check, run the following command with the release ZIP and a clean, unpacked 4.7.3 installation.
 
 ~~~powershell
-python tests/test_release.py Vice-City-UI-1.5.0.zip C:\LARP\stock473
+python tests/test_release.py Vice-City-UI-1.5.1.zip C:\LARP\stock473
 ~~~
 
 The tests use temporary folders. In-game performance, image quality and hardware compatibility still need community testing.
 
 ## Credits
 
-The Experimental tab integrates work from TheDragonClaw-dev ([#1127](https://github.com/iceboerg00/larp-amd/pull/1127), [#1126](https://github.com/iceboerg00/larp-amd/pull/1126)) and neonfile ([#1103](https://github.com/iceboerg00/larp-amd/pull/1103), [#1102](https://github.com/iceboerg00/larp-amd/pull/1102)). These are independently selectable experimental changes from open pull requests.
+The Experimental tab integrates work from TheDragonClaw-dev ([#1127](https://github.com/iceboerg00/larp-amd/pull/1127), [#1126](https://github.com/iceboerg00/larp-amd/pull/1126)) and neonfile ([#1103](https://github.com/iceboerg00/larp-amd/pull/1103), [#1102](https://github.com/iceboerg00/larp-amd/pull/1102)). You can try each experiment independently.
 
 Based on [LARP AMD](https://github.com/iceboerg00/larp-amd). Launcher code under [GPLv3](LICENSE.txt). Sunset generated with OpenAI. GTA VI logo and trademarks belong to their respective owners. Unofficial fan project.

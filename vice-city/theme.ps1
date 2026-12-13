@@ -6,7 +6,7 @@ $file = Join-Path $bin 'launcher2.ps1'
 $backup = "$file.vice-original"
 $stock = '232926F35738317830AB36B0E3FB1CA8060C4D22FFE37FFCBA76F687DACFC640'
 $current = (Get-FileHash $file).Hash
-$helpers = 'vice-launch.ps1','larp-vice.exe'
+$helpers = 'vice-launch.ps1','larp-vice.exe','save-manager.ps1','save-manager-ui.ps1'
 if ($Restore) {
     if ((Get-FileHash $backup).Hash -ne $stock -or $current -ne (Get-Content "$backup.hash" -Raw).Trim()) {
         throw 'Launcher changed. Restore the matching version manually.'

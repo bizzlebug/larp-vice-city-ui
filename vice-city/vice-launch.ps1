@@ -14,6 +14,9 @@ param([switch]$Intro, [switch]$SeriesS, [int]$BenchRuns = 0, [int]$BenchRoute = 
 $ErrorActionPreference = 'Stop'
 $bin = $PSScriptRoot
 $here = Split-Path -Parent $bin
+if (Test-Path -LiteralPath (Join-Path $here 'save-archives\.restore-pending')) {
+    throw 'Save Manager has an unfinished restore. Open Save Manager and check the recovery instructions before starting the game.'
+}
 
 $gameFile = Join-Path $here 'game-dir.txt'
 if (-not (Test-Path $gameFile)) { throw 'no game-dir.txt: run configure.cmd first' }
@@ -283,7 +286,7 @@ if ($selected.Count -or $env:LARP_VEHICLE_LAYOUT -eq '2' -or $env:LARP_SPEED_VIG
     if (-not (Test-Path -LiteralPath $runtime)) { throw 'Experiments, Pattern 2 and camera effects need bin\larp-vice.exe. Reinstall the full Vice City UI package.' }
 }
 $experimentLog = if ($selected.Count) { $selected -join ' ' } else { 'all off' }
-Write-Host "Vice City UI 1.5.0 | Experimental: $experimentLog"
+Write-Host "Vice City UI 1.5.1 | Experimental: $experimentLog"
 Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE | Vehicle layout: $($mine.vehicle_layout)"
 # A benchmark that starts by itself: the runs, one route or all, and fixed settings where asked for (they fix
 # the options for this run only; settings.ini stays as it is).

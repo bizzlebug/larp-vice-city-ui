@@ -67,6 +67,8 @@ $benchDir = Join-Path $Root 'data\benchmark'
 $givenDir = Join-Path $PSScriptRoot 'benchmark'
 $logsDir = Join-Path $Root 'logs'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
+. (Join-Path $PSScriptRoot 'save-manager.ps1')
+. (Join-Path $PSScriptRoot 'save-manager-ui.ps1')
 # the start script: launch2.ps1 where it is beside this file (it knows the launcher's own options, the
 # benchmark's start and the shaders built ahead), else the package's launch.ps1
 $launch = Join-Path $PSScriptRoot 'vice-launch.ps1'
@@ -866,6 +868,9 @@ function Update-Status {
     $ui.Status.Content = if ($n -eq 0) { 'Nothing changed. Read from settings.ini and options.ini.' } else { "$n change$(if ($n -ne 1) { 's' }) not saved yet - $(if ($script:showChanges) { 'back to the options' } else { 'show' })" }
     $ui.Status.IsEnabled = $n -gt 0; $ui.Status.Foreground = $(if ($n) { $ink } else { $muted })
     $ui.Discard.IsEnabled = $n -gt 0; $ui.Save.IsEnabled = $n -gt 0
+    $archivesOnly = $script:tab -eq 'Save Manager' -and !$n
+    $ui.Save.Visibility = $ui.Discard.Visibility = if ($archivesOnly) { 'Collapsed' } else { 'Visible' }
+    if ($archivesOnly) { $ui.Status.Content = 'Each archive keeps all slots and profile storage together. Names and notes appear only in this launcher.' }
     if ($n -eq 0) { $script:showChanges = $false }
 }
 # the list of what is not saved yet: a page of its own in place of the options (the footer's line opens it and
@@ -1064,6 +1069,8 @@ function Start-Launch([string[]]$more = @(), [string]$backTo = '') {
     Start-Process powershell -ArgumentList $a -WorkingDirectory $Root -WindowStyle Hidden -PassThru
 }
 function Start-Game([string[]]$more = @(), [string]$backTo = '') {
+    $warning = Get-SaveRestoreWarning
+    if ($warning) { Say $warning; return }
     if (!(Save-Changes)) { return }
     if ($NoStart) { $win.Close(); return }
     if (-not (Game-Found)) { Say 'Choose the game''s folder first (Play page, Game files).'; return }
@@ -1215,6 +1222,8 @@ function Show-Play {
     if ($found) { [void]$c.Children.Add((Plain-Row 'The three steps of a first start' 'What the launcher shows while no game folder is chosen: the folder, settings for this PC, the shaders.' (Btn $(if ($script:showFirst) { 'Hide' } else { 'Show' }) $null { $script:showFirst = -not $script:showFirst; Render $true }))) }
 }
 function Start-Prepare {
+    $warning = Get-SaveRestoreWarning
+    if ($warning) { Say $warning; return }
     if (-not (Game-Found)) { Say 'Choose the game''s folder first.'; return }
     if (Get-Process larp -ErrorAction SilentlyContinue) { Say 'The game is running: close it first.'; return }
     if (!(Save-Changes)) { return }
@@ -1568,7 +1577,8 @@ function Run-Tool([string]$what) {
             Say $(if ($n) { "$($got.taken) of the file's $($got.seen) options were read; $n differ from yours and are listed below as changes. Nothing is written until you save." } else { "The file's options are the ones you have already." })
         }
         'save' {
-            if (Get-Process larp -ErrorAction SilentlyContinue) { Say 'The game is running: close it first.'; return }
+            $warning = Get-SaveBlocker
+            if ($warning) { Say $warning; return }
             $pick = New-Object System.Windows.Forms.FolderBrowserDialog; $pick.Description = 'The "saves" folder of another larp install (data\7952987A\saves)'
             if ($pick.ShowDialog() -ne 'OK') { return }
             $from = $pick.SelectedPath; $to = Join-Path $Root 'data\7952987A\saves'
@@ -1597,7 +1607,7 @@ function Show-Tools {
         @('Settings and saves', @(
             @('Export settings', 'The options of Graphics, Upscaling and frames, All graphics options and Maintenance in one small file, to keep or to share. Display, keys, the game''s folder and saves are left out.', 'Export', 'export'),
             @('Import settings', 'Reads such a file and lists what differs from yours as changes to look over: nothing is written until you save.', 'Import', 'import'),
-            @('Import a save', 'The saves folder of another install. The save you have now is kept beside it.', 'Import', 'save'),
+            @('Import a saves folder', 'Legacy import replaces only the saves folder. For complete backups and restores, use Save Manager.', 'Import', 'save'),
             @('Reset the in-game options', 'Everything of F10 back to the game''s own values, as changes to look over: nothing is written until you save.', 'Reset', 'resetgame'),
             @('Reset everything', 'Every option back to its default, as changes to look over. The game''s folder, the shader cache and your saves stay.', 'Reset', 'resetall'))))
     foreach ($g in $groups) {
@@ -1647,9 +1657,15 @@ function Render([bool]$keep = $false) {
     $q = $ui.Search.Text.Trim().ToLowerInvariant()
     $ui.Content.Children.Clear(); $script:chart = $null
     $list = $script:showChanges -and -not $q
+    $archives = $script:tab -eq 'Save Manager'
+    if (!$archives) { $script:archiveIndex = $null; $script:archiveNotice = '' }
+    $editingArchive = $archives -and $script:archiveEditor -and !$list
+    $ui.Search.IsEnabled = !$editingArchive
+    $ui.SearchHint.Text = if ($archives) { 'Search names, notes or slots' } else { 'Search all options' }
     $ui.Title.Text = $(if ($q) { 'Search' } elseif ($list) { 'Changes' } else { $script:tab })
-    $ui.Play.Visibility = $(if (-not $q -and -not $list -and $script:tab -eq 'Play') { 'Collapsed' } else { 'Visible' })
+    $ui.Play.Visibility = $(if ($editingArchive -or (-not $q -and -not $list -and $script:tab -eq 'Play')) { 'Collapsed' } else { 'Visible' })
     if ($list) { Show-Changes }
+    elseif ($archives) { $ui.Title.Text = 'Save Manager'; Show-SaveManager $q }
     elseif ($q) {
         $hits = @()
         foreach ($t in $data.tabs) { foreach ($s in $t.sections) {
@@ -1657,7 +1673,12 @@ function Render([bool]$keep = $false) {
             if ($rows.Count) { $hits += [pscustomobject]@{ name = "$($t.name) - $($s.name)"; rows = $rows } }
         } }
         if (@($hits | Where-Object { $_.rows.src -contains 'controls' }).Count) { Show-ControlSource }
-        Show-Rows $hits $q
+        $saveHit = 'save manager archives backups restore'.Contains($q)
+        if ($saveHit) {
+            $go = Btn 'Open' $null { ($ui.Nav.Children | Where-Object Tag -eq 'Save Manager').IsChecked = $true }
+            [void]$ui.Content.Children.Add((Plain-Row 'Save Manager' 'Create, rename and restore named archives.' $go))
+        }
+        if ($hits.Count -or !$saveHit) { Show-Rows $hits $q }
     } elseif ($script:tab -eq 'Play') { Show-Play }
     elseif ($script:tab -eq 'Benchmark') { Show-Bench }
     elseif ($script:tab -eq 'Experimental') { Show-Experiments }
@@ -1677,7 +1698,7 @@ function Add-Nav([string]$name, [bool]$on = $false) {
     $rb.Add_Click({ param($s, $e) if ($script:showChanges) { $script:showChanges = $false; Update-Status; Render } })
     [void]$ui.Nav.Children.Add($rb)
 }
-Add-Nav 'Play' $true; Add-Nav 'Benchmark'; Add-Nav 'Experimental'
+Add-Nav 'Play' $true; Add-Nav 'Benchmark'; Add-Nav 'Experimental'; Add-Nav 'Save Manager'
 $group = ''
 foreach ($t in $data.tabs) {
     if ($t.hidden) { continue }

@@ -108,6 +108,9 @@ def exercise(package, stock, root, trainer):
     controls = root / "controls.ini"
     controls.write_text("profile = custom\nkeyboard_driving = 0\nheadlights = M\njump = J\n"
                         "horn = Mouse3\ncrouch = C\nflight_mouse = on\n", encoding="ascii")
+    (bin_dir / ".test-install").touch()
+    probe = bin_dir / "save_ui.ps1"
+    shutil.copyfile(Path(__file__).with_name("save_ui.ps1"), probe)
     initial = snapshot(bin_dir)
     original_keys = controls.read_bytes()
     with ZipFile(package) as archive:
@@ -119,7 +122,17 @@ def exercise(package, stock, root, trainer):
         check((bin_dir / name).exists() == trainer, f"Unexpected install state for {name}")
     check_routes(root, trainer)
     saved = controls.read_bytes()
+    for folder in ("saves", "storage"):
+        path = root / "data" / "7952987A" / folder
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "fixture").write_bytes(b"synthetic data")
+    ui = "trainer-ui.ps1" if trainer else "launcher2.ps1"
+    result = powershell(root, probe, "-Launcher", ui)
+    check("PASS" in result, result)
+    print(result.splitlines()[-1], flush=True)
+    archives = snapshot(root / "save-archives")
     powershell(root, theme, "-Restore")
+    check(archives == snapshot(root / "save-archives"), "Restore changed archives")
     check(snapshot(bin_dir) == initial, "Restore did not put the stock files back")
     check(controls.read_bytes() == saved, "Restore changed saved bindings")
 
