@@ -52,6 +52,8 @@ def check_routes(root, trainer):
     probe.write_text(prefix + """
 [ordered]@{
     runtime = Split-Path -Leaf $runtime
+    pointer = $env:LARP_MENU_POINTER
+    native = $env:LARP_NATIVE_SETTINGS
     layout = $env:LARP_VEHICLE_LAYOUT
     speed = $env:LARP_SPEED_VIGNETTE
     aim = $env:LARP_AIM_VIGNETTE
@@ -59,10 +61,10 @@ def check_routes(root, trainer):
 """, encoding="utf-8-sig")
 
     def route(layout=None, speed=None, aim=None):
-        runtime = "larp-vice.exe" if layout or speed or aim else "larp.exe"
+        runtime = "larp-vice.exe"
         if trainer:
             runtime = "larp-trainer-menu.exe"
-        expected = dict(runtime=runtime, layout=layout, speed=speed, aim=aim)
+        expected = dict(runtime=runtime, pointer="0", native="0", layout=layout, speed=speed, aim=aim)
         actual = json.loads(powershell(root, probe).splitlines()[-1])
         check(actual == expected, f"{script.name} expected {expected}, got {actual}")
 
@@ -93,6 +95,15 @@ def check_routes(root, trainer):
         state.write_text("x\n" + setting + "\n", encoding="ascii")
         runtime = json.loads(powershell(root, probe).splitlines()[-1])["runtime"]
         check(runtime == ("larp-trainer-menu.exe" if trainer else "larp-vice.exe"), f"Wrong runtime for {setting}")
+    for pointer, native in [(True, False), (False, True), (True, True)]:
+        state.write_text("x\nexp_menu_pointer = {}\nexp_native_settings = {}\n".format(
+            "on" if pointer else "off", "on" if native else "off"), encoding="ascii")
+        for mode in [(), ("-PrepareShaders",), ("-BenchRuns", "1")]:
+            result = json.loads(powershell(root, probe, *mode).splitlines()[-1])
+            expected = "larp-trainer-menu.exe" if trainer and not mode else "larp-vice.exe"
+            check(result["runtime"] == expected, f"Unexpected runtime for {mode}")
+            check((result["pointer"], result["native"]) == (str(int(pointer)), str(int(native))),
+                  f"Unexpected menu switches for {mode}")
     probe.unlink()
 
 

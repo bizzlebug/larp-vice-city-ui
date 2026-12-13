@@ -45,6 +45,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Sys
 Add-Type -Namespace LarpLauncher3 -Name Native -UsingNamespace System.IO, System.Threading.Tasks -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern System.IntPtr GetConsoleWindow();
 [DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr window, int show);
+[DllImport("user32.dll")] public static extern uint MapVirtualKeyW(uint code, uint kind);
 // A folder's size in bytes, off the window's thread (a shader cache has many thousand files).
 public static long DirSize(string path) {
     long sum = 0;
@@ -183,6 +184,12 @@ $expTab = [pscustomobject]@{
     name = 'Experimental'; hidden = $true
     sections = @(
         [pscustomobject]@{
+            name='Game menus'; rows=@(
+                (Camera-Option 'exp_menu_pointer' 'Mouse menu controls' 'Hover to highlight, click to select and use the wheel to move. Click or drag sliders. Moving the mouse after closing a menu returns control to the game.' 'off')
+                (Camera-Option 'exp_native_settings' 'Native game settings' 'Rebind keys in Settings > Controller and adjust graphics in Settings > Display. After rebinding, some button prompts may need a restart to show the new keys.' 'off')
+            )
+        }
+        [pscustomobject]@{
             name='Audio'; rows=@(
                 (Camera-Option 'exp_audio_offload' 'Asynchronous audio processing' 'Try this for crackling during traffic or radio playback. Moves decoding and reverb to worker threads. Turn on to adjust the defaults.' 'off')
                 [pscustomobject]@{
@@ -224,8 +231,13 @@ $expTab = [pscustomobject]@{
     )
 }
 # Only master controls count as experiments. Keep the tuning values on reset.
-$expPRs = @{ exp_audio_offload=1161; exp_ray_guard=1150; exp_window_cull_order=1127; exp_indirect_draw_budget=1126; exp_frame_pacing=1103; exp_mvfg=1102 }
+$expPRs = @{
+    exp_menu_pointer=1189; exp_native_settings=1189; exp_audio_offload=1161; exp_ray_guard=1150
+    exp_window_cull_order=1127; exp_indirect_draw_budget=1126; exp_frame_pacing=1103; exp_mvfg=1102
+}
 $expRows = @($expTab.sections | ForEach-Object { $_.rows } | Where-Object { $expPRs.ContainsKey($_.k) })
+$topicIds = $expPRs.Clone()
+$topicIds.prompts = 1191
 foreach ($row in $expRows) {
     if (!$row.names) { $row | Add-Member -NotePropertyName names -NotePropertyValue ([pscustomobject]@{off='Off';on='On'}) }
 }
@@ -246,8 +258,11 @@ $graphicsTab.sections = @(
         )
     }
 ) + $graphicsTab.sections
-# 4.7.3 ships the complete Classic PC layout, including the menu shortcuts.
-$classicKeys = @{ keyboard_driving = '1'; vehicle_action = 'none'; flight_mouse = 'off' }
+# Companion menu shortcuts are separate from the gameplay bindings in 4.7.3.
+$classicKeys = @{
+    keyboard_driving = '1'; vehicle_action = 'none'; flight_mouse = 'off'
+    menu_back = 'ESC'; menu_prev_tab = 'Q'; menu_next_tab = 'E'
+}
 foreach ($p in $data.controlsClassic.PSObject.Properties) { $classicKeys[$p.Name] = [string]$p.Value }
 $gtaKeys = $classicKeys.Clone()
 $gtaKeys['cover'] = 'Q'
@@ -271,7 +286,7 @@ $controlsTab = $data.tabs | Where-Object name -eq 'Controls'
 $menuGroup = $controlsTab.sections | Where-Object { $_.name -like 'Keys for menus*' }
 foreach ($item in @(
     @('confirm','Confirm','Accept a menu choice. Also sends A during gameplay.'),
-    @('cancel','Back','Return to the previous menu. Also sends B during gameplay.'),
+    @('cancel','Cancel (B)','Additional Back key. Also sends B during gameplay.'),
     @('pause','Pause shortcut','Open the pause menu with an alternate key.'),
     @('map','Map / pause shortcut','Sends Menu. The game decides which page opens.')
 )) {
@@ -279,6 +294,16 @@ foreach ($item in @(
         k=$item[0]; l=$item[1]; a=$item[2]; src='controls'; c=@(); ph=$classicKeys[$item[0]]
         phModern=$(if ($item[0] -eq 'map') { 'M' } else { $classicKeys[$item[0]] })
     }
+}
+$controlsTab.sections += [pscustomobject]@{
+    name = 'Menu shortcuts'
+    rows = @(foreach ($item in @(
+        @('menu_back','Menu back','Return to the previous page. Release the key before pressing it again to leave the menu.'),
+        @('menu_prev_tab','Previous menu tab','Switch to the previous tab. This key keeps its usual action during gameplay.'),
+        @('menu_next_tab','Next menu tab','Switch to the next tab. This key keeps its usual action during gameplay.')
+    )) {
+        [pscustomobject]@{ k=$item[0]; l=$item[1]; a=$item[2]; src='controls'; c=@(); ph=$classicKeys[$item[0]]; restart=$true }
+    })
 }
 $hints = @{
     crouch = 'Sprint on foot. Sends the left stick click.'
@@ -314,9 +339,14 @@ $vehicleGroup.rows = @(
         a='Use movement keys for gas and brake. Turn this on for Pattern 2 and vehicle bindings.'
     }
     [pscustomobject]@{
+        src='controls'; k='vehicle_auto_center'; l='Driving camera recenter'; ph='1'; c=@('1','auto','0'); restart=$true
+        names=[pscustomobject]@{ '1'='Game default'; auto='After 1.5 s'; '0'='Free look' }
+        a='Choose After 1.5 s to smoothly center the camera behind the vehicle when the mouse is idle. Free look keeps the angle you choose.'
+    }
+    [pscustomobject]@{
         src='launcher'; k='vehicle_layout'; l='Vehicle layout'; dflt='default'; c=@('default','pattern2'); restart=$true
         names=[pscustomobject]@{ default='Default'; pattern2='Pattern 2' }
-        a='Choose Pattern 2 if you use the second control layout in the game. This runs the Vice City companion.'
+        a='Choose Pattern 2 if you use the second control layout in the game.'
         needs=@{ id='controls:keyboard_driving'; on=@('1'); why='Turn on Keyboard driving to use this layout.' }
     }
     [pscustomobject]@{
@@ -340,7 +370,7 @@ $bindingNames = @{
 }
 foreach ($key in $classicKeys.Keys) {
     if ($key -match '^(move|dpad)_(up|down|left|right)$') { $bindingNames[$key] = ($key -replace '_',''),$key }
-    if ($key -like 'flight_*' -and $key -ne 'flight_mouse') { $bindingNames[$key] = $key,($key -replace '_','') }
+    if (($key -like 'flight_*' -and $key -ne 'flight_mouse') -or $key -like 'menu_*') { $bindingNames[$key] = $key,($key -replace '_','') }
 }
 function Read-ControlKeys([string[]]$lines) {
     $keys = @{}
@@ -360,6 +390,13 @@ function Read-ControlKeys([string[]]$lines) {
     }
     if ($keys.ContainsKey('flight_mouse')) {
         $keys.flight_mouse = if ($keys.flight_mouse -in '1','true','on') { 'on' } else { 'off' }
+    }
+    if ($keys.ContainsKey('vehicle_auto_center')) {
+        $keys.vehicle_auto_center = switch ($keys.vehicle_auto_center) {
+            { $_ -in 'auto','delay','pc' } { 'auto' }
+            { $_ -in '0','off','false','no' } { '0' }
+            default { '1' }
+        }
     }
     $keys
 }
@@ -524,7 +561,7 @@ $controlSource = Get-ControlSource
 $keySet = if ($controlSource.path) { Read-ControlKeys ([IO.File]::ReadAllLines($controlSource.path)) } else { @{} }
 # Non-binding options such as keyboard driving and mouse flight alone keep the
 # Classic PC layout. A sparse custom layout uses Modern defaults for missing keys.
-$keyNames = @($data.controlsClassic.PSObject.Properties | ForEach-Object { $_.Name }) + @('vehicle_action','melee')
+$keyNames = @($data.controlsClassic.PSObject.Properties | ForEach-Object { $_.Name }) + @('vehicle_action','melee','menu_back','menu_prev_tab','menu_next_tab')
 $script:keysBound = ($keySet.profile -in 'modern','default','custom') -or [bool]@($keyNames | Where-Object { $keySet.ContainsKey($_) }).Count
 $mineSet = Read-Launcher
 # Reflect a previous Advanced switch until a dedicated choice is saved.
@@ -726,7 +763,7 @@ function Keys-Of([string]$v) { @($v -split ',' | ForEach-Object { $_.Trim().ToUp
           <Button x:Name="CapClose" Style="{StaticResource Cap}" Content="&#x2715;" ToolTip="Close"/>
         </StackPanel>
         <Image x:Name="LogoSmall" Source="{StaticResource Mark}" Width="16" Height="16" Margin="12,0,0,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-        <TextBlock Text="larp-amd" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+        <TextBlock Text="LARP AMD   /   Vice City UI 1.5.4" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
       </DockPanel>
     </Border>
     <Grid Grid.Row="1">
@@ -950,13 +987,36 @@ function Name-Block([string]$text, [string]$q) {
     $t
 }
 function Tag-Block([string]$s, $color = $muted) { $b = Text $s 12 $color; $b.Margin = '10,1,0,0'; $b }
+function New-TopicLink([int]$number) {
+    # Only use known project topics. Never navigate to an address from an INI or search.
+    if ($number -in 1161,1150,1191) { $kind = 'issues' }
+    elseif ($number -in 1189,1127,1126,1103,1102) { $kind = 'pull' }
+    else { throw "Unknown GitHub topic $number" }
+    $link = New-Object Windows.Documents.Hyperlink
+    [void]$link.Inlines.Add("#$number")
+    $link.Foreground = $accent
+    $link.NavigateUri = [uri]"https://github.com/iceboerg00/larp-amd/$kind/$number"
+    $link.ToolTip = $link.NavigateUri.AbsoluteUri
+    [Windows.Automation.AutomationProperties]::SetName($link, "Open GitHub topic #$number")
+    $link.Add_RequestNavigate({
+        param($sender, $eventArgs)
+        $eventArgs.Handled = $true
+        try { Start-Process -FilePath $sender.NavigateUri.AbsoluteUri -ErrorAction Stop }
+        catch { Say "Could not open GitHub. $($_.Exception.Message)" }
+    })
+    $link
+}
 function New-Row($r, [string]$q = '', $section = $null) {
     $id = Row-Id $r; $now = $values[$id]
     $left = New-Object Windows.Controls.StackPanel
     $head = New-Object Windows.Controls.WrapPanel
     [void]$head.Children.Add((Name-Block ([string]$r.l) $q))
-    if ($expPRs.ContainsKey($r.k)) { [void]$head.Children.Add((Tag-Block ("#" + $expPRs[$r.k]) $accent)) }
-    elseif ($r.restart) { [void]$head.Children.Add((Tag-Block 'next start')) }
+    if ($topicIds.ContainsKey($r.k)) {
+        $topic = Tag-Block '' $accent
+        [void]$topic.Inlines.Add((New-TopicLink $topicIds[$r.k]))
+        [void]$head.Children.Add($topic)
+    }
+    if ($r.restart -and !$expPRs.ContainsKey($r.k)) { [void]$head.Children.Add((Tag-Block 'next start')) }
     if ($r.rec -and $now -ne [string]$r.rec) { [void]$head.Children.Add((Tag-Block "recommended: $(Show-Name $r ([string]$r.rec))")) }
     if ($now -ne $orig[$id]) { [void]$head.Children.Add((Tag-Block 'changed' $accent)) }
     [void]$left.Children.Add($head)
@@ -979,11 +1039,13 @@ function New-Row($r, [string]$q = '', $section = $null) {
         elseif ($r.k -notin 'aim_key', 'shoot_key', 'handbrake', 'right_stick_mouse') { $slots += '+' }
         foreach ($k in $slots) {
             $extra = $i -ge $keys.Count
-            $b = Btn $k @{ id = $id; at = $i } { param($s, $e) $script:capture = @{ id = $s.Tag.id; at = $s.Tag.at; button = $s }; $s.Content = 'Press a key'; $s.BorderBrush = $accent; $s.Foreground = $accent }
+            $printed = Get-KeyLabel $k
+            $b = Btn $printed @{ id = $id; at = $i } { param($s, $e) $script:capture = @{ id = $s.Tag.id; at = $s.Tag.at; button = $s }; $s.Content = 'Press a key'; $s.BorderBrush = $accent; $s.Foreground = $accent }
             $b.MinWidth = 44; $b.Padding = '12,0'; $b.Margin = '4,0,0,0'; $b.FontSize = 13
             if ($extra) { $b.Foreground = $muted } else { $b.FontFamily = $mono; $b.Background = Brush '#211933' }
             $b.ToolTip = $(if ($extra) { 'Add a key: click, then press it.' } else { 'Click, then press the new key. Delete removes it.' })
-            [Windows.Automation.AutomationProperties]::SetName($b, "$($r.l): $(if ($extra) { 'add a key' } else { "$k, change" })")
+            if ($printed -ne $k) { $b.ToolTip = "Saved as $k in controls.ini (US position). " + $b.ToolTip }
+            [Windows.Automation.AutomationProperties]::SetName($b, "$($r.l): $(if ($extra) { 'add a key' } else { "$printed, change" })")
             [void]$right.Children.Add($b); $i++
         }
     } elseif ($r.free) {
@@ -1055,9 +1117,29 @@ function New-Row($r, [string]$q = '', $section = $null) {
     }
     Frame-Row $left $right
 }
-# keys named as controls.ini names them
+# Match larp_core::pad::LETTER_POSITIONS. The file names these physical keys
+# by their US positions while the UI shows what the active layout prints.
+$letterPositions = @{
+    0x10='Q'; 0x11='W'; 0x12='E'; 0x13='R'; 0x15='Y'; 0x17='I'
+    0x1E='A'; 0x1F='S'; 0x20='D'; 0x21='F'; 0x23='H'; 0x24='J'
+    0x25='K'; 0x26='L'; 0x2C='Z'; 0x2D='X'; 0x2E='C'
+}
+function Get-KeyLabel([string]$name) {
+    if ($name -cmatch '^[A-Z]$') {
+        foreach ($scan in $letterPositions.Keys) {
+            if ($letterPositions[$scan] -ne $name) { continue }
+            $vk = [LarpLauncher3.Native]::MapVirtualKeyW($scan, 3)
+            if ($vk -ge 65 -and $vk -le 90) { return [string][char]$vk }
+        }
+    }
+    $name
+}
 function Key-Name($e) {
-    $n = [string]$(if ($e.Key -eq 'System') { $e.SystemKey } else { $e.Key })
+    $key = if ($e.Key -eq 'System') { $e.SystemKey } else { $e.Key }
+    $n = [string]$key
+    $vk = [Windows.Input.KeyInterop]::VirtualKeyFromKey($key)
+    $scan = [int][LarpLauncher3.Native]::MapVirtualKeyW($vk, 0)
+    if ($letterPositions.ContainsKey($scan)) { return $letterPositions[$scan] }
     if ($n -match '^[A-Z]$') { return $n }
     if ($n -match '^D([0-9])$') { return $Matches[1] }
     if ($n -match '^F([1-9]|1[0-2])$') { return $n }
@@ -1186,9 +1268,15 @@ function Show-Play {
     $left = New-Object Windows.Controls.StackPanel
     [void]$left.Children.Add((Text $(if ($found) { 'Ready' } else { 'Choose the game''s folder' }) 26 $null 'SemiBold'))
     [void]$left.Children.Add((Text $lineText 14 $muted))
-    $testing = @($expRows | Where-Object { $values[(Row-Id $_)] -ne 'off' } | ForEach-Object { '#' + $expPRs[$_.k] })
+    $testing = @($expRows | Where-Object { $values[(Row-Id $_)] -ne 'off' })
     if ($testing.Count) {
-        $badge = Text ("Experimental  " + ($testing -join $dot)) 13 $accent 'Medium'
+        $badge = Text 'Experimental  ' 13 $accent 'Medium'
+        foreach ($row in $testing) {
+            if ($row -ne $testing[0]) { [void]$badge.Inlines.Add($dot) }
+            if ($row.k -eq 'exp_menu_pointer') { [void]$badge.Inlines.Add('Mouse menus ') }
+            if ($row.k -eq 'exp_native_settings') { [void]$badge.Inlines.Add('Native settings ') }
+            [void]$badge.Inlines.Add((New-TopicLink $expPRs[$row.k]))
+        }
         $badge.Margin = '0,5,0,0'
         [void]$left.Children.Add($badge)
     }
@@ -1679,15 +1767,24 @@ function Show-Experiments {
     $hint = Text 'Save and restart after each change. Compare the same route with one experiment at a time. Turning all off keeps your audio tuning for later.' 13 $muted
     $hint.Margin = '0,5,0,0'
     [void]$guide.Children.Add($hint)
+    $included = Text 'Built in   ' 13 $muted
+    $included.Margin = '0,5,0,0'
+    [void]$included.Inlines.Add('Menu shortcuts ')
+    [void]$included.Inlines.Add((New-TopicLink 1189))
+    [void]$included.Inlines.Add(' and automatic PlayStation prompts ')
+    [void]$included.Inlines.Add((New-TopicLink 1191))
+    [void]$included.Inlines.Add(' with Prompts set to Auto.')
+    [void]$guide.Children.Add($included)
     $panel = Frame-Row $guide $reset '18,14'
     $panel.Background = Brush '#302039'; $panel.BorderBrush = Brush '#5D3357'
     $panel.BorderThickness = '1'; $panel.CornerRadius = '8'
     [void]$ui.Content.Children.Add($panel)
-    if ($values['launcher:exp_audio_offload'] -eq 'on') { Show-Rows $expTab.sections }
-    else {
-        $audio = [pscustomobject]@{ name='Audio'; rows=@($expTab.sections[0].rows[0]) }
-        Show-Rows (@($audio) + @($expTab.sections | Select-Object -Skip 1))
+    $visible = foreach ($section in $expTab.sections) {
+        if ($section.name -eq 'Audio' -and $values['launcher:exp_audio_offload'] -ne 'on') {
+            [pscustomobject]@{ name='Audio'; rows=@($section.rows[0]) }
+        } else { $section }
     }
+    Show-Rows $visible
 }
 function Show-Rows($sections, [string]$q = '') {
     $c = $ui.Content
@@ -1717,7 +1814,12 @@ function Render([bool]$keep = $false) {
     elseif ($q) {
         $hits = @()
         foreach ($t in $data.tabs) { foreach ($s in $t.sections) {
-            $rows = @($s.rows | Where-Object { (For-Card $_) -and (("$($t.name) $($_.l) $($_.k) $($_.a) #$($expPRs[$_.k])").ToLowerInvariant().Contains($q) -or ($_.src -eq 'controls' -and (Keys-Of $values[(Row-Id $_)]) -contains $q)) })
+            $rows = @($s.rows | Where-Object {
+                (For-Card $_) -and (
+                    "$($t.name) $($s.name) $($_.l) $($_.k) $($_.a) #$($topicIds[$_.k])".ToLowerInvariant().Contains($q) -or
+                    ($_.src -eq 'controls' -and (Keys-Of $values[(Row-Id $_)] | ForEach-Object { Get-KeyLabel $_ }) -contains $q)
+                )
+            })
             if ($rows.Count) { $hits += [pscustomobject]@{ name = "$($t.name) - $($s.name)"; rows = $rows } }
         } }
         if (@($hits | Where-Object { $_.rows.src -contains 'controls' }).Count) { Show-ControlSource }
@@ -1772,7 +1874,7 @@ function Save-All {
         # A first binding edit switches the runtime to Custom. Save the whole visible
         # layout then, so every unchanged shortcut and the driving mode stay the same.
         # Editing just driving or flight mode must leave the selected profile intact.
-        $editedBindings = @($keys.Keys | Where-Object { $_ -notin 'keyboard_driving','flight_mouse' }).Count
+        $editedBindings = @($keys.Keys | Where-Object { $_ -notin 'keyboard_driving','flight_mouse','vehicle_auto_center' }).Count
         if ($script:applyDriving -or $editedBindings) {
             $keys.profile = 'custom'
             if (-not $keySet.ContainsKey('keyboard_driving')) { $keys.keyboard_driving = $values['controls:keyboard_driving'] }

@@ -1,11 +1,11 @@
-# Vice-City-UI-1.5.3
+# Vice-City-UI-1.5.4
 
-[Launcher source and screenshots](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.5.3) · [LARP AMD 4.7.3](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3)
+[Launcher source, screenshots and build instructions](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.5.4) · [Runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.4-standard) · [LARP AMD 4.7.3](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3)
 
 ## Install
 
 1. Close the game and launcher. Back up your settings and saves. Use a clean LARP AMD **4.7.3** Windows installation.
-2. Extract **Vice-City-UI-1.5.3.zip** from the release assets. Keep the entire `vice-city` folder next to `launcher.cmd`. GitHub’s automatic source archives omit compiled programs.
+2. Extract **Vice-City-UI-1.5.4.zip** from the release assets. Keep the entire `vice-city` folder next to `launcher.cmd`. GitHub’s automatic source archives omit compiled programs.
 3. In PowerShell, from the folder containing `launcher.cmd`, run
 
 ~~~powershell
@@ -20,6 +20,17 @@ Open `launcher.cmd`. The installer verifies the original launcher and options ta
 
 **Already running a theme on 4.7.3?** [Restore it](#restore-before-upgrading) using its own installer before replacing the old `vice-city` folder. Keep a backup of that folder until the upgrade is complete.
 
+## PC controls and menus
+
+This release adapts [DanOSG’s menu and input work](https://github.com/iceboerg00/larp-amd/pull/1189), including Nicolas Ferreira’s menu pointer and [Triston1228’s native Settings work](https://github.com/larpcity/larp/pull/4099). Standard Play, shader preparation and benchmarks use the 1.5.4 companion, leaving the original executable intact. Click a numbered reference in the launcher to open its GitHub discussion.
+
+- **Controls → Driving camera recenter → After 1.5 s** lets you look around with the mouse. Once movement stops, the game takes over centring the camera. **Free look** disables this. **Game default** follows the regular camera.
+- Use Esc to go back in menus, Q/E to change tabs and Enter to select. Rebind the three menu shortcuts in Controls. On AZERTY, the movement keys follow their physical positions.
+- **Experimental → Mouse menu controls** adds hover, click, wheel and drag support on compatible game menus. Use Q/E for tabs. The pointer stays visible when idle. The map and F10 still use their own controls.
+- **Experimental → Native game settings** adds key bindings under **Settings → Controller** and graphics options under **Settings → Display** on supported builds. Press Enter and choose a new key. The row updates immediately, even when the pointer stays still. Esc cancels the change. Reset backs up the active controls file and restores key bindings. Close and reopen the launcher after changing keys in the game. Restart the game to refresh any key icons that still show an old binding.
+- Save and restart when changing either experiment. Both default to off. Disable them independently to diagnose an issue.
+- For [#1191](https://github.com/iceboerg00/larp-amd/issues/1191) use automatic prompts. Test a DualSense connected before launch, a bound keyboard key, then a controller button again. Try the same steps after connecting the controller at the account picker. Fixed icon choices stay fixed.
+
 ## Ray tracing input checks
 
 Under **Experimental → Rendering**, enable **Ray tracing input checks**, save and restart. This tests a proposed workaround for [#1150](https://github.com/iceboerg00/larp-amd/issues/1150). It skips rays with non-finite coordinates or a zero direction vector at 23 inline ray queries across three replacement shaders. It needs the stock AMD 4.7.3 shader set. The launcher checks those files and creates an isolated copy in the cache. A switch may trigger a pipeline reload. Turn it off and restart to return to the original shader folder.
@@ -28,18 +39,17 @@ Keep **GPU crash data** on when collecting crash evidence. To measure its overhe
 
 Thanks to [amarovndres](https://github.com/larpcity/larp/issues/5420#issuecomment-7657979145) for the validation idea and [Kovcsvok](https://github.com/iceboerg00/larp-amd/issues/1150#issuecomment-7673438772), dvdtiago and yebiwaka for crash reports and tests.
 
-[Benchmark results and limits](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.3/benchmarks/1150.md)
+[Earlier 1.5.3 benchmark results and limits](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.3/benchmarks/1150.md)
 
 ## Audio and weather
 
 In **Experimental**, enable **Asynchronous audio processing**, save and restart. Try the defaults first (4 decoding threads, 2 reverb threads, 60 ms of buffered audio). Repeat a route with traffic and the radio on. Listen for static, missing sounds, changes to reverb and extra delay. A larger buffer can add latency. Switch it off and restart to go back to inline processing. **Turn all off** leaves your thread and buffer choices saved.
 
-For measurements, add `AUDIO_DIAG=1` under **Advanced switches** for both runs. This selects the companion even with offload disabled. Copy `logs\play.log` after closing the game each time. Compare five-second entries with similar call counts. These times measure work on the calling thread. Total CPU usage and audible quality need separate checks. Remove the diagnostic switch afterwards.
+For measurements, add `AUDIO_DIAG=1` under **Advanced switches** for both runs. Copy `logs\play.log` after closing the game each time. Compare five-second entries with similar call counts. These times measure work on the calling thread. Total CPU usage and audible quality need separate checks. Remove the diagnostic switch afterwards.
 
 In **Graphics**, enable **Dynamic weather fix**, save and restart. This exposes the AMD 4.7.3 weather and season hooks on supported game builds. It does not force an immediate weather change. Existing `WEATHER_FIX=1` in Advanced is recognised until you set the dedicated control. Weather is independent of the Experimental reset.
 
 ## Save Manager
-
 
 
 Save in the game and close it. Open **Save Manager** in the launcher and choose **+ New archive**. Give the archive a name and optional notes about your mission, location or test. **Rename** edits either field later. Search by name, notes, date or slot ID. The list also shows when each archive was created, the files it contains and its size.
@@ -55,13 +65,14 @@ Thanks to [GnarlySloth for the archive request](https://github.com/iceboerg00/la
 ## Experimental
 
 
+All eight experiments default to off. Save the settings and restart the game after each change. **Turn all off** turns off all eight experiments. The choices persist in `launcher.ini` until you turn them off.
 
-All six experiments default to off. Save the settings and restart the game after each change. **Turn all off** turns off all six experiments. The choices persist in `launcher.ini` until you turn them off.
-
-For a comparison, first try the same spot or benchmark route with all six off. Select just one change and repeat the route. Choose **mine** in Benchmark to test frame generation. The fixed benchmark disables frame generation. F9 shows performance in game. The next launch replaces `logs\play.log` and `logs\system.log`, so save the logs after each run.
+For a comparison, first try the same spot or benchmark route with all eight off. Select just one change and repeat the route. Choose **mine** in Benchmark to test frame generation. The fixed benchmark disables frame generation. F9 shows performance in game. The next launch replaces `logs\play.log` and `logs\system.log`, so save the logs after each run.
 
 | Option | What to check |
 | --- | --- |
+| [Mouse menu controls](https://github.com/iceboerg00/larp-amd/pull/1189) | Hover, select, adjust sliders and exit a menu. |
+| [Native game settings](https://github.com/iceboerg00/larp-amd/pull/1189) | Check remapping and graphics options in Settings. |
 | [Ray tracing input checks](https://github.com/iceboerg00/larp-amd/issues/1150) | Test repeated entries into the world with GPU crash data on. Watch for device loss, missing reflections or broken lighting. |
 | [Asynchronous audio processing](https://github.com/iceboerg00/larp-amd/issues/1161) | Listen for crackling, latency or missing audio during a busy drive. |
 | [Night window flicker fix](https://github.com/iceboerg00/larp-amd/pull/1127) | Pan the camera across a skyline at night. Check whether a building's lit windows flicker or change colour. |
@@ -80,7 +91,6 @@ The GTA V PC preset enables **Mouse flight**. Pull back to climb, push forward t
 ### Recover existing bindings
 
 
-
 **Controls** shows which local file the launcher uses. It checks `controls.ini` beside `launcher.cmd` first, then `data\7952987A\controls.ini`, then `bin\controls.ini`. An empty file counts as a choice to use defaults. An explicit `CONTROLS_INI` in Advanced switches can override the file the game reads. The editor only saves to the local LARP folder.
 
 - If your controls are in **bin** or **data**, the launcher reads them automatically. The first saved control edit creates a root copy and a timestamped `controls.ini.*.bak` backup of the source. Your original stays in place. Opening the launcher or changing only the vehicle layout leaves control files alone.
@@ -88,7 +98,6 @@ The GTA V PC preset enables **Mouse flight**. Pull back to climb, push forward t
 - To restore a backup, close the game and launcher, set the current root file aside and copy the desired backup to `controls.ini` beside `launcher.cmd`.
 
 ### Pattern 2 vehicle controls
-
 
 
 Use this with the game's second control layout. The launcher cannot detect the in-game layout.
@@ -106,8 +115,6 @@ Pattern 2 sends Xbox X for headlights while driving. The default layout uses B. 
 - **Graphics → Camera effects** has independent **Speed vignette** and **Aim vignette** switches. Both default to On. Disabling either is experimental and may change exposure or trigger shader rebuilding.
 - The shader compilation thread selector offers **4** and **2** for systems where pipeline preparation stalls. Fewer threads may slow a full build.
 
-By default the launcher uses the stock executable. The ray tracing input checks work with either runtime. Enabling another experiment or Pattern 2, or disabling either vignette, selects `larp-vice.exe` for play, shader preparation and benchmarks. Clear conflicting advanced switches before comparing settings.
-
 ## Restore before upgrading
 
 Close the launcher and game. Run this from the folder containing `launcher.cmd`.
@@ -118,18 +125,6 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\vice-city\theme.ps1 -R
 
 The script verifies the installed launcher and backup before restoring the original. It keeps saved controls. After a successful restore you can remove the `vice-city` folder.
 
-## Build and verification
-
-Launcher 1.5.3 retains the 1.5.2 runtime binaries. The packaged companion is built from [the standard runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.3-standard). Follow the [Windows build instructions](https://github.com/bizzlebug/larp-amd/blob/vice-ui-1.5.3-standard/tools/vice-city/README.md#build-and-install) in a neutral build directory. Build the three optional shaders using the same instructions. Put the generated `ray-guard` folder beside `ray-guard.ps1` in the launcher source from this release.
-
-From the launcher source checkout, run this offline install, Save Manager and restore test with the release ZIP and a clean, unpacked 4.7.3 installation.
-
-~~~powershell
-python tests/test_release.py Vice-City-UI-1.5.3.zip C:\LARP\stock473
-~~~
-
-The tests use temporary folders. In-game performance, image quality and hardware compatibility still need community testing.
-
 ## Credits
 
 Thanks to [gussXX for the audio patch and investigation](https://github.com/iceboerg00/larp-amd/issues/1161), [HolyRoses for the unity-rate conversion work](https://github.com/larpcity/larp/pull/2903), and the upstream contributors credited there, including Androtim/MiniXS, ReTerryDavis/ReVIctory #37, DropItLikeItsHot and LarpCity. This opt-in adaptation includes APU and DSP workers, buffered PCM and non-blocking refill. It keeps the AMD 4.7.3 XMA decoder. Parallel XMA decoding and frame carry from the attachment are excluded.
@@ -138,4 +133,4 @@ The weather control uses [sov87’s fix](https://github.com/sov87/larp-weather-f
 
 The Experimental tab integrates work from TheDragonClaw-dev ([#1127](https://github.com/iceboerg00/larp-amd/pull/1127), [#1126](https://github.com/iceboerg00/larp-amd/pull/1126)) and neonfile ([#1103](https://github.com/iceboerg00/larp-amd/pull/1103), [#1102](https://github.com/iceboerg00/larp-amd/pull/1102)). You can try each experiment independently.
 
-Based on [LARP AMD](https://github.com/iceboerg00/larp-amd). Launcher code under [GPLv3](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.3/LICENSE.txt). Sunset generated with OpenAI. GTA VI logo and trademarks belong to their respective owners. Unofficial fan project.
+Based on [LARP AMD](https://github.com/iceboerg00/larp-amd). Launcher code under [GPLv3](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.4/LICENSE.txt). Sunset generated with OpenAI. GTA VI logo and trademarks belong to their respective owners. Unofficial fan project.
