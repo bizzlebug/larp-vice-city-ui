@@ -120,12 +120,24 @@ if ($opt['shader_replace'] -notin 'on', 'off') {
 
 # launcher.ini: the console on its first line, then the launcher's own `key = value` lines.
 $mine = @{ vehicle_layout = 'default'; hdr = 'off'; hdr_paper_white = 'default'; speed_vignette = 'on'; aim_vignette = 'on'; perf_overlay = 'off'; defer_lists = 'on'; list_priority = 'above'; unpack_threads = 'default'; advanced = 'none'; cache_dir = 'default' }
+$experiments = 'exp_window_cull_order','exp_indirect_draw_budget','exp_frame_pacing','exp_mvfg'
+foreach ($key in $experiments) { $mine[$key] = 'off' }
 $own = Join-Path $here 'launcher.ini'
 if (Test-Path $own) {
     foreach ($line in @(Get-Content $own | Select-Object -Skip 1)) {
         if ($line -match '^\s*([a-z_]+)\s*=\s*(.*?)\s*$' -and $mine.ContainsKey($Matches[1])) { $mine[$Matches[1]] = $Matches[2] }
     }
 }
+foreach ($key in $experiments) {
+    $valid = if ($key -eq 'exp_mvfg') { 'off','2','3','4' } else { 'off','on' }
+    if ($mine[$key] -notin $valid) { throw "Invalid $key in launcher.ini. Choose $($valid -join ', ')." }
+}
+if ($BenchRuns -gt 0 -and $BenchFixed) {
+    # The fixed benchmark promises a run without generated frames.
+    $mine.exp_mvfg = 'off'
+    $mine.exp_frame_pacing = 'off'
+}
+$useMvfg = $mine.exp_mvfg -ne 'off'
 if ($mine.vehicle_layout -notin 'default', 'pattern2') { throw "${own}: vehicle_layout must be default or pattern2." }
 if ($mine['hdr'] -notin 'off', 'on') { throw "${own}: hdr is off or on, not $($mine['hdr'])" }
 if ($mine['hdr_paper_white'] -ne 'default' -and ($mine['hdr_paper_white'] -notmatch '^[0-9]{2,3}$' -or [int]$mine['hdr_paper_white'] -lt 80 -or [int]$mine['hdr_paper_white'] -gt 500)) { throw "${own}: hdr_paper_white is default or a number from 80 to 500, not $($mine['hdr_paper_white'])" }
@@ -163,10 +175,10 @@ function Get-Xess {
         $false
     } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } }
 }
-$xess = $opt['xess_fg'] -ne 'off' -and (Get-Xess)
+$xess = !$useMvfg -and $opt['xess_fg'] -ne 'off' -and (Get-Xess)
 # XeSS named as the frame generator in the game's menu (F10; settings.ini): Intel's files are fetched for it too.
 # larp finds them in the xess folder beside larp.exe by itself.
-if (-not $xess) {
+if (!$useMvfg -and !$xess) {
     try {
         $named = Join-Path (Join-Path (Join-Path $here 'data') '7952987A') 'settings.ini'
         if ((Test-Path $named) -and (Select-String -Path $named -Pattern '^\s*frame_generator\s*=\s*xess\s*$' -Quiet)) { [void](Get-Xess) }
@@ -242,10 +254,36 @@ if ($mine['advanced'] -ne 'none') {
         if ($pair -match '^\s*(?:LARP_)?([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$') { Set-Item ('env:LARP_' + $Matches[1].ToUpperInvariant()) $Matches[2]; Write-Host "advanced: LARP_$($Matches[1].ToUpperInvariant())=$($Matches[2])" }
     }
 }
-if ($env:LARP_VEHICLE_LAYOUT -eq '2' -or $env:LARP_SPEED_VIGNETTE -eq '0' -or $env:LARP_AIM_VIGNETTE -eq '0') {
-    $runtime = Join-Path $bin 'larp-vice.exe'
-    if (-not (Test-Path -LiteralPath $runtime)) { throw 'Pattern 2 and camera effects need bin\larp-vice.exe. Reinstall the full Vice City UI package.' }
+# The Experimental tab owns these four switches, even after importing an old preset.
+# Resolve overrides in this process only. The saved frame generator and wait budget stay intact.
+$selected = @()
+foreach ($key in $experiments) {
+    $envName = 'LARP_' + $key.ToUpperInvariant()
+    if ($mine[$key] -eq 'off') {
+        Remove-Item -LiteralPath "Env:$envName" -ErrorAction SilentlyContinue
+        continue
+    }
+    $setting = if ($key -eq 'exp_mvfg') { $mine[$key] } else { '1' }
+    Set-Item -LiteralPath "Env:$envName" -Value $setting
+    $selected += "$envName=$setting"
 }
+if ($mine.exp_indirect_draw_budget -eq 'on') {
+    if ($env:LARP_PIPELINE_WAIT_MS -notmatch '^[1-9][0-9]*$') { $env:LARP_PIPELINE_WAIT_MS = '8' }
+    # Keep full waits on GPU work that writes data for the next draw.
+    Remove-Item -LiteralPath 'Env:LARP_INDIRECT_WAIT' -ErrorAction SilentlyContinue
+    $selected += "LARP_PIPELINE_WAIT_MS=$env:LARP_PIPELINE_WAIT_MS"
+}
+if ($useMvfg) {
+    foreach ($other in 'XESS_FG','FSR_FG_PROXY','FRAME_GENERATOR','FRAME_GENERATION') {
+        Remove-Item -LiteralPath "Env:LARP_$other" -ErrorAction SilentlyContinue
+    }
+}
+if ($selected.Count -or $env:LARP_VEHICLE_LAYOUT -eq '2' -or $env:LARP_SPEED_VIGNETTE -eq '0' -or $env:LARP_AIM_VIGNETTE -eq '0') {
+    $runtime = Join-Path $bin 'larp-vice.exe'
+    if (-not (Test-Path -LiteralPath $runtime)) { throw 'Experiments, Pattern 2 and camera effects need bin\larp-vice.exe. Reinstall the full Vice City UI package.' }
+}
+$experimentLog = if ($selected.Count) { $selected -join ' ' } else { 'all off' }
+Write-Host "Vice City UI 1.5.0 | Experimental: $experimentLog"
 Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE | Vehicle layout: $($mine.vehicle_layout)"
 # A benchmark that starts by itself: the runs, one route or all, and fixed settings where asked for (they fix
 # the options for this run only; settings.ini stays as it is).
@@ -274,6 +312,7 @@ try {
         "windows:  $($os.Caption) $($os.Version) (build $($os.BuildNumber))"
         "console:  Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
         "options:  " + (($opt.Keys | Sort-Object | ForEach-Object { "$_=$($opt[$_])" }) -join ' ')
+        "Vice City UI 1.5.0 | $(Split-Path -Leaf $runtime) | Experimental: $experimentLog"
     )
     Set-Content -Path (Join-Path $logs 'system.log') -Value $sys -Encoding utf8
 } catch { }

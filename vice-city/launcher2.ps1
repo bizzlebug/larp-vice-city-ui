@@ -1,4 +1,4 @@
-﻿# Modified 2026-12-13: Vice City theme and keyboard editor. GPL-3.0. Based on iceboerg00/larp-amd amd-4.7.2.
+﻿# Modified 2026-12-13: Vice City theme and keyboard editor. GPL-3.0. Based on iceboerg00/larp-amd amd-4.7.3.
 # The new launcher window (WPF, Windows PowerShell 5.1): the Play page, the benchmark, every option of the
 # in-game menu (F10), the keys, the fixes of options.ini and the tools, with a search over all options.
 # The options and their values come from launcher-options.json beside this file, made from the game's
@@ -60,6 +60,8 @@ $state = Join-Path $Root 'launcher.ini'
 $settingsFile = Join-Path $Root 'data\7952987A\settings.ini'
 $gameDirFile = Join-Path $Root 'game-dir.txt'
 $controlsFile = Join-Path $Root 'controls.ini'
+# Same local search order as gameinput/mouse.rs. An empty file is a valid profile.
+$controlPaths = @($controlsFile, (Join-Path $Root 'data\7952987A\controls.ini'), (Join-Path $Root 'bin\controls.ini'))
 $benchDir = Join-Path $Root 'data\benchmark'
 # the routes given with the package, beside larp.exe; one of the data folder with the same number is played in its place
 $givenDir = Join-Path $PSScriptRoot 'benchmark'
@@ -136,6 +138,16 @@ try {
 } catch { }
 $cpu = try { Get-CimInstance Win32_Processor | Select-Object -First 1 } catch { $null }
 $ram = try { [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB) } catch { 0 }
+# AMD 4.7.3 only warns when the page file cannot grow and commit capacity is low.
+$commitGb = try { [math]::Round((Get-CimInstance Win32_OperatingSystem).TotalVirtualMemorySize / 1MB) } catch { 0 }
+$pageFixed = $false
+try {
+    if (-not (Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile) {
+        $pf = @(Get-CimInstance Win32_PageFileSetting)
+        $pageFixed = ($pf.Count -eq 0) -or (@($pf | Where-Object { $_.MaximumSize -gt 0 }).Count -eq $pf.Count)
+    }
+} catch { }
+$memoryShort = $pageFixed -and $commitGb -gt 0 -and $commitGb -lt 56
 $vendor = if ($gpu -match 'NVIDIA|GeForce|RTX|GTX') { 'nvidia' } elseif ($gpu -match 'AMD|Radeon') { 'amd' } elseif ($gpu -match 'Intel|Arc') { 'intel' } else { 'other' }
 function For-Card($r) { -not $r.soon -and (-not $r.card -or $r.card -eq $vendor) -and ($r.src -ne 'launcher' -or $launchKnows) }
 
@@ -147,7 +159,7 @@ function Camera-Option($key, $label, $hint, $default) {
         c=@('off','on'); restart=$true
     }
 }
-# 4.7.2 supplies HDR10 and paper white through launcher-options.json.
+# Stock AMD supplies HDR10 and paper white through launcher-options.json.
 foreach ($tab in $data.tabs) {
     foreach ($section in $tab.sections) {
         foreach ($row in $section.rows) {
@@ -159,6 +171,36 @@ foreach ($tab in $data.tabs) {
         }
     }
 }
+# Register the same rows for the tab, search, saved changes and reset. The
+# launch script applies them per process without editing the game's profile.
+$expTab = [pscustomobject]@{
+    name = 'Experimental'; hidden = $true
+    sections = @(
+        [pscustomobject]@{
+            name='Rendering'; rows=@(
+                (Camera-Option 'exp_window_cull_order' 'Night window flicker fix' 'Keep building windows lit consistently at night. Compare the same skyline while slowly moving the camera.' 'off')
+                (Camera-Option 'exp_indirect_draw_budget' 'Pipeline stutter reduction' 'Limit waits for eligible draws while driving. Uses your Pipeline wait value, or 8 ms if set to Full. A new object may appear a frame late.' 'off')
+            )
+        }
+        [pscustomobject]@{
+            name='Frame generation'; rows=@(
+                (Camera-Option 'exp_frame_pacing' 'Even frame pacing' 'Space generated frames more evenly when base FPS varies. Works with DLSS, MVFG and LARP-paced FSR. May add a small delay.' 'off')
+                [pscustomobject]@{
+                    src='launcher'; k='exp_mvfg'; l='Motion vector frame generation (MVFG)'
+                    a='Temporarily replace your frame generator. Start with 2x and compare motion, ghosting and input lag. Requires FSR or DLSS upscaling.'
+                    c=@('off','2','3','4'); dflt='off'; restart=$true
+                    names=[pscustomobject]@{ off='Off'; '2'='2x'; '3'='3x'; '4'='4x' }
+                }
+            )
+        }
+    )
+}
+$expRows = @($expTab.sections | ForEach-Object { $_.rows })
+$expPRs = @{ exp_window_cull_order=1127; exp_indirect_draw_budget=1126; exp_frame_pacing=1103; exp_mvfg=1102 }
+foreach ($row in $expRows) {
+    if (!$row.names) { $row | Add-Member -NotePropertyName names -NotePropertyValue ([pscustomobject]@{off='Off';on='On'}) }
+}
+$data.tabs = @($data.tabs) + @($expTab)
 $graphicsTab = $data.tabs | Where-Object name -eq 'Graphics'
 $graphicsTab.sections = @(
     [pscustomobject]@{
@@ -169,54 +211,9 @@ $graphicsTab.sections = @(
         )
     }
 ) + $graphicsTab.sections
-$classicKeys = @{
-    move_up = 'W'
-    move_down = 'S'
-    move_left = 'A'
-    move_right = 'D'
-    walk = 'G'
-    sprint = 'SPACE'
-    jump = 'B'
-    crouch = 'SHIFT'
-    reload = 'CTRL'
-    enter_vehicle = 'F, E'
-    interact = 'none'
-    weapon_wheel = 'TAB'
-    cover = 'Q, MOUSE3'
-    look_behind = 'C'
-    focus = 'CAPSLOCK'
-    confirm = 'ENTER'
-    cancel = 'BACKSPACE'
-    view = 'V, M'
-    menu = 'ESC'
-    pause = 'P'
-    map = 'none'
-    dpad_up = 'UP, T'
-    dpad_down = 'DOWN'
-    dpad_left = 'LEFT'
-    dpad_right = 'RIGHT'
-    aim_key = 'Z'
-    shoot_key = 'X'
-    keyboard_driving = '1'
-    vehicle_action = 'none'
-    handbrake = 'SPACE'
-    right_stick_mouse = 'ALT'
-    horn = 'G'
-    radio_wheel = 'Q'
-    headlights = 'H'
-    left_stick_drag = 'MOUSE4'
-    right_stick_drag = 'R, MOUSE5'
-    flight_throttle_up = 'NUMADD'
-    flight_throttle_down = 'NUMSUBTRACT'
-    flight_yaw_left = 'Q, NUM7'
-    flight_yaw_right = 'E, NUM9'
-    flight_pitch_down = 'W, NUM8'
-    flight_pitch_up = 'S, NUM5'
-    flight_roll_left = 'A, NUM4'
-    flight_roll_right = 'D, NUM6'
-    flight_fire = 'SPACE, NUM0'
-    flight_gear = 'G'
-}
+# 4.7.3 ships the complete Classic PC layout, including the menu shortcuts.
+$classicKeys = @{ keyboard_driving = '1'; vehicle_action = 'none'; flight_mouse = 'off' }
+foreach ($p in $data.controlsClassic.PSObject.Properties) { $classicKeys[$p.Name] = [string]$p.Value }
 $gtaKeys = $classicKeys.Clone()
 $gtaKeys['cover'] = 'Q'
 $gtaKeys['dpad_up'] = 'UP'
@@ -245,6 +242,7 @@ foreach ($item in @(
 )) {
     $menuGroup.rows += [pscustomobject]@{
         k=$item[0]; l=$item[1]; a=$item[2]; src='controls'; c=@(); ph=$classicKeys[$item[0]]
+        phModern=$(if ($item[0] -eq 'map') { 'M' } else { $classicKeys[$item[0]] })
     }
 }
 $hints = @{
@@ -276,7 +274,7 @@ foreach ($row in $controlsTab.sections.rows) {
 $vehicleGroup = $controlsTab.sections | Where-Object { $_.rows.k -contains 'headlights' }
 $vehicleGroup.rows = @(
     [pscustomobject]@{
-        src='controls'; k='keyboard_driving'; l='Keyboard driving'; ph='1'; c=@('0','1'); restart=$true
+        src='controls'; k='keyboard_driving'; l='Keyboard driving'; ph='1'; phModern='0'; c=@('0','1'); restart=$true
         names=[pscustomobject]@{ '0'='Off'; '1'='On' }
         a='Use movement keys for gas and brake. Turn this on for Pattern 2 and vehicle bindings.'
     }
@@ -292,13 +290,136 @@ $vehicleGroup.rows = @(
         needs=@{ id='launcher:vehicle_layout'; on=@('pattern2'); why='Available on Pattern 2 with Keyboard driving on.' }
     }
 ) + @($vehicleGroup.rows)
-$classicKeys['flight_mouse'] = 'off'
 $gtaKeys['flight_mouse'] = 'on'
 $flightGroup = $controlsTab.sections | Where-Object { $_.rows.k -contains 'flight_pitch_up' }
 $flightGroup.rows = @([pscustomobject]@{
     src='controls'; k='flight_mouse'; l='Mouse flight'; ph='off'; c=@('off','on'); restart=$true
     a='In the pilot seat, pull back to climb and move sideways to roll. Push forward to dive. Capture the mouse with F6 if needed.'
 }) + @($flightGroup.rows)
+# The first name found wins for a binding. Only collapse aliases for keys the user edits.
+$bindingNames = @{
+    sprint='a','sprint'; jump='x','jump'; reload='b','reload'; enter_vehicle='y','enter_vehicle'
+    weapon_wheel='lb','weapon_wheel'; cover='rb','cover'; crouch='ls','crouch'; look_behind='rs','look_behind'
+    aim_key='lt','aim_key'; shoot_key='rt','shoot_key'; menu='menu','start'; view='view','back','select'
+    right_stick_mouse='rightstickmouse','right_stick_mouse'
+}
+foreach ($key in $classicKeys.Keys) {
+    if ($key -match '^(move|dpad)_(up|down|left|right)$') { $bindingNames[$key] = ($key -replace '_',''),$key }
+    if ($key -like 'flight_*' -and $key -ne 'flight_mouse') { $bindingNames[$key] = $key,($key -replace '_','') }
+}
+function Read-ControlKeys([string[]]$lines) {
+    $keys = @{}
+    foreach ($line in $lines) {
+        $pair = ($line -replace '[;#].*$', '').Trim()
+        if ($pair.StartsWith('[') -or $pair -notmatch '=') { continue }
+        $name, $value = $pair -split '=', 2 | ForEach-Object { $_.Trim() }
+        if ($name -and $value) { $keys[$name.ToLowerInvariant()] = $value }
+    }
+    foreach ($key in $bindingNames.Keys) {
+        foreach ($alias in $bindingNames[$key]) {
+            if ($keys.ContainsKey($alias)) { $keys[$key] = $keys[$alias]; break }
+        }
+    }
+    if ($keys.ContainsKey('keyboard_driving')) {
+        $keys.keyboard_driving = if ($keys.keyboard_driving -in '1','true','on') { '1' } else { '0' }
+    }
+    if ($keys.ContainsKey('flight_mouse')) {
+        $keys.flight_mouse = if ($keys.flight_mouse -in '1','true','on') { 'on' } else { 'off' }
+    }
+    $keys
+}
+function Get-ControlSource {
+    foreach ($path in $controlPaths) {
+        if (Test-Path -LiteralPath $path -PathType Leaf) {
+            return @{ path=$path; hash=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+        }
+    }
+    @{ path=$null; hash=$null }
+}
+function Format-ControlLines([string[]]$lines, [hashtable]$edited) {
+    $pending = $edited.Clone()
+    $names = @{}
+    foreach ($k in $edited.Keys) {
+        $names[$k] = $k
+        foreach ($alias in $bindingNames[$k]) { $names[$alias] = $k }
+    }
+    # Keep layout, unknown fields and comments on imported or hand-edited files.
+    foreach ($line in $lines) {
+        if ($line -match '^\s*([a-z0-9_]+)\s*=[^;#]*?(\s*[;#].*)?$' -and $names.ContainsKey($Matches[1])) {
+            $key = $names[$Matches[1]]
+            if ($pending.ContainsKey($key)) {
+                "$key = $($pending[$key])$($Matches[2])"
+                $pending.Remove($key)
+            } elseif ($Matches[2]) { $Matches[2].TrimStart() }
+        } else { $line }
+    }
+    # Use the same order as the Controls page, independent of hashtable iteration.
+    $fresh = -not $lines.Count
+    if ($pending.ContainsKey('profile')) {
+        if ($fresh) { '; Profile' }
+        "profile = $($pending.profile)"
+        $pending.Remove('profile')
+    }
+    foreach ($section in $controlsTab.sections) {
+        $header = $true
+        foreach ($row in $section.rows) {
+            if ($row.src -ne 'controls' -or -not $pending.ContainsKey($row.k)) { continue }
+            if ($fresh -and $header) {
+                ''
+                '; ' + ($section.name -replace ' \(several keys.*$', '')
+                $header = $false
+            }
+            "$($row.k) = $($pending[$row.k])"
+            $pending.Remove($row.k)
+        }
+    }
+    foreach ($key in @($pending.Keys | Sort-Object)) { "$key = $($pending[$key])" }
+}
+function Save-ControlKeys([hashtable]$edited) {
+    # Never overwrite a profile created or changed by F10 or another launcher.
+    $current = Get-ControlSource
+    if ($current.path -ne $controlSource.path -or $current.hash -ne $controlSource.hash) {
+        throw 'Your controls changed outside this window. Reopen the launcher to load the latest bindings.'
+    }
+    $path = $current.path
+    $lines = @()
+    if ($path) { $lines = [IO.File]::ReadAllLines($path) }
+    $output = [string[]]@(Format-ControlLines $lines $edited)
+    $temp = "$controlsFile.$([guid]::NewGuid()).tmp"
+    $backup = "$controlsFile.$([DateTime]::Now.ToString('yyyyMMdd-HHmmssfff')).bak"
+    try {
+        [IO.File]::WriteAllLines($temp, $output, $utf8)
+        if ($path -eq $controlsFile) {
+            if ($script:importedKeys) { [IO.File]::Replace($temp,$controlsFile,$backup) }
+            else { [IO.File]::Replace($temp,$controlsFile,[NullString]::Value) }
+        } else {
+            if ($path) { [IO.File]::Copy($path,$backup,$false) }
+            [IO.File]::Move($temp,$controlsFile)
+        }
+    } finally {
+        if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
+    }
+    $script:controlSource = Get-ControlSource
+    $script:keySet = Read-ControlKeys $output
+    $script:importedKeys = $false
+}
+function Import-ControlKeys([string]$path) {
+    # Only import named bindings and driving/flight modes, leaving root-only actions alone.
+    $oldKeys = Read-ControlKeys ([IO.File]::ReadAllLines($path))
+    $count = 0
+    foreach ($key in $classicKeys.Keys) {
+        if ($oldKeys.ContainsKey($key) -and $values["controls:$key"] -ne $oldKeys[$key]) {
+            $values["controls:$key"] = $oldKeys[$key]
+            $count++
+        }
+    }
+    if (-not $count) { Say 'No different bindings were found.'; return }
+    $script:importedKeys = $true
+    $script:capture = $null
+    Update-Status
+    $script:showChanges = [bool]((Changed-Ids).Count)
+    Render
+}
 function Select-KeyPreset($preset) {
     $script:applyDriving = $true
     foreach ($key in $preset.Keys) {
@@ -308,7 +429,47 @@ function Select-KeyPreset($preset) {
     Update-Status
     Render
 }
+function Show-ControlSource {
+    $path = $controlSource.path
+    $label = if (!$path) { 'Built-in defaults' } elseif ($path -eq $controlsFile) { 'controls.ini  (LARP folder)' }
+             else { $path.Substring($Root.TrimEnd('\').Length + 1) }
+    $details = New-Object Windows.Controls.StackPanel
+    $buttons = New-Object Windows.Controls.WrapPanel
+    $tip = 'Save changes to create controls.ini in the LARP folder.'
+    if ($path -eq $controlsFile) {
+        $tip = 'Edits are saved here. Restart the game to apply changes.'
+        foreach ($candidate in $controlPaths) {
+            if ($candidate -eq $path -or !(Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+            $folder = if ($candidate -eq $controlPaths[1]) { 'data' } else { 'bin' }
+            $btn = Btn "Import from $folder" $candidate {
+                param($sender,$event)
+                try { Import-ControlKeys $sender.Tag } catch { Say $_.Exception.Message }
+            } -Small
+            $btn.ToolTip = $candidate
+            $btn.Margin = '6,0,0,0'
+            [void]$buttons.Children.Add($btn)
+            $tip = 'Import older bindings to review them. Save backs up the active file. Discard cancels the import.'
+        }
+    } elseif ($path) {
+        $tip = 'Your first control edit saves a copy in the LARP folder and backs up the original. This file stays unchanged.'
+    }
+    if ($values['launcher:advanced'] -match '(?:^|;)\s*(?:LARP_)?CONTROLS_INI\s*=\s*[^;\s]') {
+        $tip = 'Advanced switches specify a separate controls file. The editor only changes the local profile shown here.'
+        $label = "Local profile   $label"
+    } else { $label = "Active controls   $label" }
+    $name = Text $label 15 $accent 'SemiBold'
+    $name.ToolTip = $path
+    [void]$details.Children.Add($name)
+    $hint = Text $tip 13 $muted
+    $hint.Margin = '0,4,0,0'
+    [void]$details.Children.Add($hint)
+    $panel = Frame-Row $details $buttons '16,12'
+    $panel.Background = Brush '#302039'; $panel.BorderBrush = Brush '#5D3357'
+    $panel.BorderThickness = '1'; $panel.CornerRadius = '8'
+    [void]$ui.Content.Children.Add($panel)
+}
 function Show-KeyPresets {
+    Show-ControlSource
     $bar = New-Object Windows.Controls.WrapPanel
     $bar.Margin = '0,14,0,8'
     $apply = Btn 'GTA V PC' $null { Select-KeyPreset $gtaKeys }
@@ -324,38 +485,12 @@ function Show-KeyPresets {
 }
 $opt = Read-Ini $ini '[;#]' $true
 $gameSet = Read-Ini $settingsFile ';'
-# One-time local upgrade. Never change the live game's control file.
-$flightPending = Join-Path $Root 'mouse-flight.pending'
-if ((Test-Path -LiteralPath $flightPending) -and (Test-Path -LiteralPath $controlsFile)) {
-    $playing = Get-Process -Name 'larp','larp-vice','larp-trainer*' -ErrorAction SilentlyContinue |
-        Where-Object { !$_.Path -or (Split-Path $_.Path) -eq (Join-Path $Root 'bin') }
-    if (!$playing) {
-        $currentKeys = Read-Ini $controlsFile '[;#]'
-        $newFlight = @{flight_mouse='on'}
-        foreach ($k in 'flight_pitch_up','flight_pitch_down','flight_roll_left','flight_roll_right') {
-            $primary = ($gtaKeys[$k] -split ',')[0]
-            $keep = @($currentKeys[$k] -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -ne 'none' -and $_ -ne $primary })
-            $newFlight[$k] = (@($primary) + $keep) -join ', '
-        }
-        $tmp = "$controlsFile.$([guid]::NewGuid()).tmp"
-        $bak = "$controlsFile.before-mouse-flight"
-        if (!(Test-Path -LiteralPath $bak)) {
-            try {
-                [IO.File]::Copy($controlsFile,$tmp)
-                Write-Ini $tmp $newFlight
-                [IO.File]::Replace($tmp,$controlsFile,$bak)
-            } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp } }
-        }
-        Remove-Item -LiteralPath $flightPending
-    }
-}
-$keySet = Read-Ini $controlsFile '[;#]'
-# The runtime accepts aliases for 0 and 1. Keep the original text until the user edits this setting.
-if ($keySet.ContainsKey('keyboard_driving')) {
-    $keySet.keyboard_driving = if ($keySet.keyboard_driving -in '1','true','on') { '1' } else { '0' }
-} elseif ($keySet.profile -in 'custom','modern') {
-    $keySet.keyboard_driving = '0'
-}
+$controlSource = Get-ControlSource
+$keySet = if ($controlSource.path) { Read-ControlKeys ([IO.File]::ReadAllLines($controlSource.path)) } else { @{} }
+# Non-binding options such as keyboard driving and mouse flight alone keep the
+# Classic PC layout. A sparse custom layout uses Modern defaults for missing keys.
+$keyNames = @($data.controlsClassic.PSObject.Properties | ForEach-Object { $_.Name }) + @('vehicle_action','melee')
+$script:keysBound = ($keySet.profile -in 'modern','default','custom') -or [bool]@($keyNames | Where-Object { $keySet.ContainsKey($_) }).Count
 $mineSet = Read-Launcher
 # the game's own values of its settings (title-values.ini, which the game writes at every start): what
 # "game default" stands for; empty until the game has run once with a build that writes it
@@ -364,7 +499,7 @@ $values = @{}; $orig = @{}; $rowsById = @{}
 function Row-Id($r) { "$($r.src):$($r.k)" }
 function Default-Of($r) {
     if ($r.src -eq 'settings') { if ($r.dflt) { [string]$r.dflt } else { 'default' } }
-    elseif ($r.src -eq 'controls') { [string]$r.ph }
+    elseif ($r.src -eq 'controls') { if ($script:keysBound -and $null -ne $r.phModern) { [string]$r.phModern } else { [string]$r.ph } }
     elseif ($r.dflt) { [string]$r.dflt } elseif (@($r.c).Count) { [string]$r.c[0] } elseif ($r.ph) { [string]$r.ph } else { 'default' }
 }
 foreach ($t in $data.tabs) { foreach ($s in $t.sections) { foreach ($r in $s.rows) {
@@ -386,6 +521,20 @@ function Value-Text([string]$id, [string]$v) { if ($id -eq 'state:console') { if
 function Real([string]$id) { $r = $rowsById[$id]; $v = $values[$id]; if ($v -eq 'default' -and $r -and $own.ContainsKey($r.k)) { [string]$own[$r.k] } else { $v } }
 # an option that does nothing as the others stand, and why
 function Idle-Why($r) {
+    $mvfg = $values['launcher:exp_mvfg'] -ne 'off'
+    if ($mvfg -and $r.k -in 'frame_generator','frame_generation','fg_proxy','xess_fg') {
+        return 'MVFG takes priority for this launch. Switch it off in Experimental to use this value.'
+    }
+    if ($r.k -in 'exp_mvfg','exp_frame_pacing' -and $values[(Row-Id $r)] -ne 'off') {
+        if ($values['settings:upscaler'] -eq 'off') { return 'Choose FSR or DLSS in Upscaling and frames first.' }
+        if (!$mvfg -and $r.k -eq 'exp_frame_pacing') {
+            if ($values['settings:frame_generator'] -eq 'xess' -or $values['options:xess_fg'] -in '2','3','4') {
+                return 'XeSS handles its own timing. Choose FSR with its proxy off, DLSS or MVFG to test this.'
+            }
+            if ($values['settings:frame_generation'] -eq 'off') { return 'Turn on frame generation in Upscaling and frames or select MVFG below.' }
+            if ($values['options:fg_proxy'] -eq 'on') { return 'Turn off the FSR proxy to test LARP frame pacing with FSR.' }
+        }
+    }
     if ($r.k -eq 'vehicle_action' -and $values['controls:keyboard_driving'] -ne '1') { return 'Available on Pattern 2 with Keyboard driving on.' }
     $n = $r.needs; if (-not $n) { return '' }
     $v = Real ([string]$n.id)
@@ -630,7 +779,7 @@ function Check-Update {
     $script = Join-Path $PSScriptRoot 'update.ps1'
     if (-not (Test-Path $script)) { Start-Process $releasesPage; return }
     if (-not (Ask "Release $($u.new) is out$(if ($u.have) { " (you have $($u.have))" }).`nDownload it ($($u.mb) MB) and update this folder?`n`nSettings, saves, shader cache and logs stay. The launcher closes and opens again when it is done; the first start after an update builds the shaders again.")) { return }
-    Save-All
+    if (!(Save-Changes)) { return }
     # the update replaces the program folder, this script's own too: it runs from a copy
     $copy = Join-Path $env:TEMP "larp-update-$(Get-Random).ps1"; Copy-Item -LiteralPath $script -Destination $copy
     $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$copy`"", '-Root', "`"$Root`"", '-Url', "`"$($u.url)`"", '-Tag', "`"$($u.new)`"")
@@ -757,7 +906,8 @@ function New-Row($r, [string]$q = '', $section = $null) {
     $left = New-Object Windows.Controls.StackPanel
     $head = New-Object Windows.Controls.WrapPanel
     [void]$head.Children.Add((Name-Block ([string]$r.l) $q))
-    if ($r.restart) { [void]$head.Children.Add((Tag-Block 'next start')) }
+    if ($expPRs.ContainsKey($r.k)) { [void]$head.Children.Add((Tag-Block ("#" + $expPRs[$r.k]) $accent)) }
+    elseif ($r.restart) { [void]$head.Children.Add((Tag-Block 'next start')) }
     if ($r.rec -and $now -ne [string]$r.rec) { [void]$head.Children.Add((Tag-Block "recommended: $(Show-Name $r ([string]$r.rec))")) }
     if ($now -ne $orig[$id]) { [void]$head.Children.Add((Tag-Block 'changed' $accent)) }
     [void]$left.Children.Add($head)
@@ -914,7 +1064,7 @@ function Start-Launch([string[]]$more = @(), [string]$backTo = '') {
     Start-Process powershell -ArgumentList $a -WorkingDirectory $Root -WindowStyle Hidden -PassThru
 }
 function Start-Game([string[]]$more = @(), [string]$backTo = '') {
-    Save-All
+    if (!(Save-Changes)) { return }
     if ($NoStart) { $win.Close(); return }
     if (-not (Game-Found)) { Say 'Choose the game''s folder first (Play page, Game files).'; return }
     [void](Start-Launch $more $backTo)
@@ -980,10 +1130,17 @@ function Show-Play {
     # the head: what a start would run with
     $up = if ((Real 'settings:upscaler') -eq 'off') { 'the game''s own upscaler' } else { ((Real 'settings:upscaler') -replace '^default$', 'auto').ToUpper() + ' ' + (Show-Name $rowsById['settings:upscaler_mode'] (Real 'settings:upscaler_mode')) }
     $fg = if ((Real 'settings:frame_generation') -eq 'off') { 'no frame generation' } else { 'frame generation ' + (Real 'settings:frame_generation') }
+    if ($values['launcher:exp_mvfg'] -in '2','3','4') { $fg = "MVFG $($values['launcher:exp_mvfg'])x" }
     $lineText = @($(if ($values['state:console'] -eq 's') { 'Series S' } else { 'Series X' }), (Show-Name $rowsById['settings:resolution'] (Real 'settings:resolution')), $up, "cap $(Real 'settings:frame_rate') fps", $fg) -join $dot
     $left = New-Object Windows.Controls.StackPanel
     [void]$left.Children.Add((Text $(if ($found) { 'Ready' } else { 'Choose the game''s folder' }) 26 $null 'SemiBold'))
     [void]$left.Children.Add((Text $lineText 14 $muted))
+    $testing = @($expRows | Where-Object { $values[(Row-Id $_)] -ne 'off' } | ForEach-Object { '#' + $expPRs[$_.k] })
+    if ($testing.Count) {
+        $badge = Text ("Experimental  " + ($testing -join $dot)) 13 $accent 'Medium'
+        $badge.Margin = '0,5,0,0'
+        [void]$left.Children.Add($badge)
+    }
     $go = Btn 'Play' $null { Start-Game }; $go.Background = $accent; $go.BorderBrush = $accent; $go.Foreground = Brush '#171124'; $go.FontWeight = 'SemiBold'; $go.FontSize = 17; $go.MinHeight = 52; $go.Padding = '48,0'
     $headRow = Frame-Row $left $go '0,22,0,18'; $headRow.BorderThickness = 0; [void]$c.Children.Add($headRow)
     if (-not $found -or $script:showFirst) {
@@ -1010,6 +1167,13 @@ function Show-Play {
         [void]$c.Children.Add($grid)
     }
     [void]$c.Children.Add((Heading 'This PC'))
+    if ($memoryShort) {
+        $ms = New-Object Windows.Controls.StackPanel
+        [void]$ms.Children.Add((Text "Windows can commit $commitGb GB. The page file cannot grow." 14 (Brush '#E0A040')))
+        $h = Text 'The game may need another 25 GB alongside your other apps. Low memory can cause crashes or delay textures. To let Windows manage the page file, open Advanced → Virtual memory → Change, tick “Automatically manage paging file size for all drives” and restart Windows.' 13 $muted
+        $h.Margin = '0,6,0,0'; $h.MaxWidth = 600; $h.HorizontalAlignment = 'Left'; [void]$ms.Children.Add($h)
+        [void]$c.Children.Add((Info-Row 'Windows memory' $ms (Btn 'Open the setting' $null { try { Start-Process 'SystemPropertiesPerformance.exe' } catch { } })))
+    }
     $gs = New-Object Windows.Controls.StackPanel
     [void]$gs.Children.Add((Text $(if ($found) { 'Found' } else { 'Not chosen yet: pick the folder with game_scarlett_master.exe' })))
     if (Game-Dir) { $p = Mono (Game-Dir); $p.Margin = '0,2,0,0'; [void]$gs.Children.Add($p) }
@@ -1053,7 +1217,7 @@ function Show-Play {
 function Start-Prepare {
     if (-not (Game-Found)) { Say 'Choose the game''s folder first.'; return }
     if (Get-Process larp -ErrorAction SilentlyContinue) { Say 'The game is running: close it first.'; return }
-    Save-All
+    if (!(Save-Changes)) { return }
     if (Test-Path $prepareLog) { Remove-Item $prepareLog -Force -ErrorAction SilentlyContinue }
     $script:preparing = Start-Launch @('-PrepareShaders')
     Queue-Render
@@ -1332,6 +1496,7 @@ function System-Info {
     $l = @("graphics: $gpu$(if ($vram) { ", $vram GB" })$(if ($driver) { ", driver $driver" })")
     if ($cpu) { $l += "cpu:      $($cpu.Name.Trim()), $($cpu.NumberOfLogicalProcessors) threads" }
     if ($ram) { $l += "ram:      $ram GB" }
+    if ($commitGb) { $l += "commit:   $commitGb GB (RAM plus page file, page file $(if ($pageFixed) { 'of a fixed size' } else { 'sized by Windows' }))" }
     try { $os = Get-CimInstance Win32_OperatingSystem; $l += "windows:  $($os.Caption) (build $($os.BuildNumber))" } catch { }
     $l += "console:  Xbox Series $(if ($values['state:console'] -eq 's') { 'S' } else { 'X' })"
     if ($ui.Version.Text) { $l += "larp-amd: $($ui.Version.Text)" }
@@ -1356,7 +1521,7 @@ function Run-Tool([string]$what) {
             if ($to.TrimEnd('\') -ieq $from.TrimEnd('\')) { return }
             if (@(Get-ChildItem -LiteralPath $to -Force -ErrorAction SilentlyContinue).Count) { Say 'That folder is not empty: pick an empty one.'; return }
             if (-not (Ask "Move the shader cache$(if ($script:sizeText) { " ($($script:sizeText))" }) from`n$from`nto`n$to ?`nA window shows the copying; leave the launcher open until it is done.")) { return }
-            Save-All
+            if (!(Save-Changes)) { return }
             $script:moving = @{ to = $to; proc = (Start-Process robocopy.exe -ArgumentList "`"$from`"", "`"$to`"", '/E', '/MOVE', '/R:1', '/W:1', '/NFL', '/NDL' -PassThru) }
         }
         'logszip' {
@@ -1442,6 +1607,30 @@ function Show-Tools {
 }
 
 # --- the pages ---
+function Show-Experiments {
+    $active = @($expRows | Where-Object { $values[(Row-Id $_)] -ne 'off' })
+    $summary = switch ($active.Count) {
+        0 { 'All experiments off' }
+        1 { '1 experiment selected' }
+        default { "$($active.Count) experiments selected" }
+    }
+    $reset = Btn 'Turn all off' $null {
+        foreach ($row in $expRows) { $values[(Row-Id $row)] = 'off' }
+        Update-Status
+        Render $true
+    }
+    $reset.IsEnabled = $active.Count -gt 0
+    $guide = New-Object Windows.Controls.StackPanel
+    [void]$guide.Children.Add((Text $summary 17 $accent 'SemiBold'))
+    $hint = Text 'Change one option, save and restart. Compare the same route in game or use the Mine setting in Benchmark. Tests stay on until you turn them off.' 13 $muted
+    $hint.Margin = '0,5,0,0'
+    [void]$guide.Children.Add($hint)
+    $panel = Frame-Row $guide $reset '18,14'
+    $panel.Background = Brush '#302039'; $panel.BorderBrush = Brush '#5D3357'
+    $panel.BorderThickness = '1'; $panel.CornerRadius = '8'
+    [void]$ui.Content.Children.Add($panel)
+    Show-Rows $expTab.sections
+}
 function Show-Rows($sections, [string]$q = '') {
     $c = $ui.Content
     if (-not @($sections).Count) { $t = Text 'No option matches that search.' 14 $muted; $t.Margin = '0,24,0,0'; [void]$c.Children.Add($t); return }
@@ -1464,12 +1653,14 @@ function Render([bool]$keep = $false) {
     elseif ($q) {
         $hits = @()
         foreach ($t in $data.tabs) { foreach ($s in $t.sections) {
-            $rows = @($s.rows | Where-Object { (For-Card $_) -and (("$($_.l) $($_.k) $($_.a)").ToLowerInvariant().Contains($q) -or ($_.src -eq 'controls' -and (Keys-Of $values[(Row-Id $_)]) -contains $q)) })
+            $rows = @($s.rows | Where-Object { (For-Card $_) -and (("$($t.name) $($_.l) $($_.k) $($_.a) #$($expPRs[$_.k])").ToLowerInvariant().Contains($q) -or ($_.src -eq 'controls' -and (Keys-Of $values[(Row-Id $_)]) -contains $q)) })
             if ($rows.Count) { $hits += [pscustomobject]@{ name = "$($t.name) - $($s.name)"; rows = $rows } }
         } }
+        if (@($hits | Where-Object { $_.rows.src -contains 'controls' }).Count) { Show-ControlSource }
         Show-Rows $hits $q
     } elseif ($script:tab -eq 'Play') { Show-Play }
     elseif ($script:tab -eq 'Benchmark') { Show-Bench }
+    elseif ($script:tab -eq 'Experimental') { Show-Experiments }
     else {
         if ($script:tab -eq 'Controls') { Show-KeyPresets }
         if ($script:tab -eq 'Maintenance') { Show-Tools }
@@ -1486,12 +1677,20 @@ function Add-Nav([string]$name, [bool]$on = $false) {
     $rb.Add_Click({ param($s, $e) if ($script:showChanges) { $script:showChanges = $false; Update-Status; Render } })
     [void]$ui.Nav.Children.Add($rb)
 }
-Add-Nav 'Play' $true; Add-Nav 'Benchmark'
+Add-Nav 'Play' $true; Add-Nav 'Benchmark'; Add-Nav 'Experimental'
 $group = ''
 foreach ($t in $data.tabs) {
     if ($t.hidden) { continue }
     if ($t.group -ne $group) { $group = $t.group; $g = Text $group.ToUpperInvariant() 12 $dim; $g.Margin = '12,18,0,6'; [void]$ui.Nav.Children.Add($g) }
     Add-Nav $t.name
+}
+function Save-Changes {
+    try { Save-All; return $true }
+    catch {
+        if ($Shot -or $TestSet) { throw }
+        Say $_.Exception.Message
+        return $false
+    }
 }
 function Save-All {
     $set = @{}; $o = @{}; $keys = @{}; $mine = @{}
@@ -1499,30 +1698,33 @@ function Save-All {
         if ($values[$id] -eq $orig[$id]) { continue }
         $src, $k = $id -split ':', 2
         switch ($src) { 'settings' { $set[$k] = $values[$id] } 'options' { $o[$k] = $values[$id] } 'controls' { $keys[$k] = $values[$id] } 'launcher' { $mine[$k] = $values[$id] } 'state' { $mine['console'] = $values[$id] } }
-        $orig[$id] = $values[$id]
     }
-    if ($set.Count) { Write-Ini $settingsFile $set '[picture]' }
-    if ($o.Count) { Write-Ini $ini $o }
     if ($keys.Count) {
-        # Changing driving mode alone leaves the selected profile and its key bindings intact.
-        if ($script:applyDriving -or $keys.Count -gt 1 -or -not $keys.ContainsKey('keyboard_driving')) {
+        # A first binding edit switches the runtime to Custom. Save the whole visible
+        # layout then, so every unchanged shortcut and the driving mode stay the same.
+        # Editing just driving or flight mode must leave the selected profile intact.
+        $editedBindings = @($keys.Keys | Where-Object { $_ -notin 'keyboard_driving','flight_mouse' }).Count
+        if ($script:applyDriving -or $editedBindings) {
             $keys.profile = 'custom'
             if (-not $keySet.ContainsKey('keyboard_driving')) { $keys.keyboard_driving = $values['controls:keyboard_driving'] }
-            if ($script:applyDriving -or -not $keySet.Count -or ($keySet.Count -eq 1 -and $keySet.ContainsKey('keyboard_driving'))) {
+            if ($script:applyDriving -or -not $script:keysBound) {
                 foreach ($name in $classicKeys.Keys) { $keys[$name] = $values["controls:$name"] }
             }
         }
-        Write-Ini $controlsFile $keys
+        Save-ControlKeys $keys
+        if ($script:applyDriving -or $editedBindings) { $script:keysBound = $true }
         $script:applyDriving = $false
-        $script:keySet = Read-Ini $controlsFile '[;#]'
     }
+    if ($set.Count) { Write-Ini $settingsFile $set '[picture]' }
+    if ($o.Count) { Write-Ini $ini $o }
     if ($mine.Count -or -not (Test-Path $state)) { Write-Launcher $mine }
+    foreach ($id in @($values.Keys)) { $orig[$id] = $values[$id] }
     Update-Status
 }
 $ui.Search.Add_TextChanged({ $ui.SearchHint.Visibility = if ($ui.Search.Text) { 'Collapsed' } else { 'Visible' }; if ($ui.Search.Text -and $script:showChanges) { $script:showChanges = $false; Update-Status }; Render })
 $ui.Status.Add_Click({ $script:showChanges = -not $script:showChanges; Update-Status; Render })
-$ui.Save.Add_Click({ Save-All; Render $true })
-$ui.Discard.Add_Click({ $script:applyDriving = $false; foreach ($id in @($values.Keys)) { $values[$id] = $orig[$id] }; Update-Status; Render $true })
+$ui.Save.Add_Click({ if (Save-Changes) { Render $true } })
+$ui.Discard.Add_Click({ $script:applyDriving = $false; $script:importedKeys = $false; foreach ($id in @($values.Keys)) { $values[$id] = $orig[$id] }; Update-Status; Render $true })
 $ui.Play.Add_Click({ Start-Game })
 Render; Update-Status
 if ($TestUpdate) { $u = Find-Update; if ($u -is [string]) { $u } else { "offer: $($u.new) (have $($u.have)), $($u.mb) MB, sha $($u.sha), $($u.url)" }; return }

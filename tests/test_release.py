@@ -1,4 +1,4 @@
-"""Windows smoke test for a trusted release ZIP and a stock AMD 4.7.2 folder.
+"""Windows smoke test for a trusted release ZIP and a stock AMD 4.7.3 folder.
 
 Run: python tests/test_release.py <zip> <stock-folder>
 The game and packaged binaries are never run. Each mode gets a fresh temp folder.
@@ -89,6 +89,10 @@ def check_routes(root, trainer):
                          f"aim_vignette = {aim}\n", encoding="ascii")
         route("2" if layout == "pattern2" else None,
               "0" if speed == "off" else None, "0" if aim == "off" else None)
+    for setting in ("exp_window_cull_order=on", "exp_indirect_draw_budget=on", "exp_frame_pacing=on", "exp_mvfg=3"):
+        state.write_text("x\n" + setting + "\n", encoding="ascii")
+        runtime = json.loads(powershell(root, probe).splitlines()[-1])["runtime"]
+        check(runtime == ("larp-trainer-menu.exe" if trainer else "larp-vice.exe"), f"Wrong runtime for {setting}")
     probe.unlink()
 
 
@@ -125,7 +129,12 @@ if __name__ == "__main__":
     parser.add_argument("zip", type=Path)
     parser.add_argument("stock", type=Path)
     args = parser.parse_args()
-    for trainer in (False, True):
+    with ZipFile(args.zip) as archive:
+        has_trainer = "vice-city/Trainer.cmd" in archive.namelist()
+        if not has_trainer:
+            check(not any(any(word in path.lower() for word in ("trainer", "vicehook", "vice-menu-input"))
+                          for path in archive.namelist()), "Unexpected plugin or trainer in standard ZIP")
+    for trainer in ((False, True) if has_trainer else (False,)):
         with TemporaryDirectory(prefix="Vice City test ") as temp:
             exercise(args.zip, args.stock, Path(temp), trainer)
-        print(f"PASS {'trainer' if trainer else 'standard'} install, UI saves, 6 routes, restore")
+        print(f"PASS {'trainer' if trainer else 'standard'} install, UI saves, runtime routes, restore")
