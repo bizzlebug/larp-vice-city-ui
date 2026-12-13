@@ -211,10 +211,10 @@ $gtaKeys = $classicKeys.Clone()
 $gtaKeys['cover'] = 'Q'
 $gtaKeys['dpad_up'] = 'UP'
 $gtaKeys['enter_vehicle'] = 'F'
-$gtaKeys['flight_pitch_down'] = 'NUM8'
-$gtaKeys['flight_pitch_up'] = 'NUM5'
-$gtaKeys['flight_roll_left'] = 'NUM4'
-$gtaKeys['flight_roll_right'] = 'NUM6'
+$gtaKeys['flight_pitch_down'] = 'DOWN, NUM8'
+$gtaKeys['flight_pitch_up'] = 'UP, NUM5'
+$gtaKeys['flight_roll_left'] = 'LEFT, NUM4'
+$gtaKeys['flight_roll_right'] = 'RIGHT, NUM6'
 $gtaKeys['flight_throttle_down'] = 'S, NUMSUBTRACT'
 $gtaKeys['flight_throttle_up'] = 'W, NUMADD'
 $gtaKeys['flight_yaw_left'] = 'A, NUM7'
@@ -263,6 +263,13 @@ foreach ($row in $controlsTab.sections.rows) {
     $row.l = $row.l -replace '^Sprint / Horn \(LS\)$','Sprint (LS)'
     $row.a = $row.a -replace ' Unbound by default.*$', ''
 }
+$classicKeys['flight_mouse'] = 'off'
+$gtaKeys['flight_mouse'] = 'on'
+$flightGroup = $controlsTab.sections | Where-Object { $_.rows.k -contains 'flight_pitch_up' }
+$flightGroup.rows = @([pscustomobject]@{
+    src='controls'; k='flight_mouse'; l='Mouse flight'; ph='off'; c=@('off','on'); restart=$true
+    a='In the pilot seat, pull back to climb and move sideways to roll. Push forward to dive. Capture the mouse with F6 if needed.'
+}) + @($flightGroup.rows)
 function Select-KeyPreset($preset) {
     $script:applyDriving = $true
     foreach ($key in $preset.Keys) {
@@ -284,10 +291,35 @@ function Show-KeyPresets {
     [void]$bar.Children.Add($reset)
     [void]$ui.Content.Children.Add($bar)
     [void]$ui.Content.Children.Add((Text 'Choose a layout, then Save. Restart the game to apply changes. Discard cancels unsaved edits.' 13 $muted))
-    [void]$ui.Content.Children.Add((Text 'Click to rebind. + adds a key. Delete clears it. Search by key or action. Turn Num Lock on for flight.' 13 $muted))
+    [void]$ui.Content.Children.Add((Text 'Click to rebind. + adds a key. Delete clears it. Search by key or action. Search Mouse flight to switch steering modes.' 13 $muted))
 }
 $opt = Read-Ini $ini '[;#]' $true
 $gameSet = Read-Ini $settingsFile ';'
+# One-time local upgrade. Never change the live game's control file.
+$flightPending = Join-Path $Root 'mouse-flight.pending'
+if ((Test-Path -LiteralPath $flightPending) -and (Test-Path -LiteralPath $controlsFile)) {
+    $playing = Get-Process -Name 'larp','larp-vice','larp-trainer*' -ErrorAction SilentlyContinue |
+        Where-Object { !$_.Path -or (Split-Path $_.Path) -eq (Join-Path $Root 'bin') }
+    if (!$playing) {
+        $currentKeys = Read-Ini $controlsFile '[;#]'
+        $newFlight = @{flight_mouse='on'}
+        foreach ($k in 'flight_pitch_up','flight_pitch_down','flight_roll_left','flight_roll_right') {
+            $primary = ($gtaKeys[$k] -split ',')[0]
+            $keep = @($currentKeys[$k] -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -ne 'none' -and $_ -ne $primary })
+            $newFlight[$k] = (@($primary) + $keep) -join ', '
+        }
+        $tmp = "$controlsFile.$([guid]::NewGuid()).tmp"
+        $bak = "$controlsFile.before-mouse-flight"
+        if (!(Test-Path -LiteralPath $bak)) {
+            try {
+                [IO.File]::Copy($controlsFile,$tmp)
+                Write-Ini $tmp $newFlight
+                [IO.File]::Replace($tmp,$controlsFile,$bak)
+            } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp } }
+        }
+        Remove-Item -LiteralPath $flightPending
+    }
+}
 $keySet = Read-Ini $controlsFile '[;#]'
 $mineSet = Read-Launcher
 # the game's own values of its settings (title-values.ini, which the game writes at every start): what
@@ -698,7 +730,7 @@ function New-Row($r, [string]$q = '', $section = $null) {
     $why = Idle-Why $r
     $right = New-Object Windows.Controls.StackPanel; $right.Orientation = 'Horizontal'
     $list = @($r.c | Where-Object { -not ($r.cardChoices -and $r.cardChoices.PSObject.Properties[$_] -and $r.cardChoices.$_ -ne $vendor) -or $_ -eq $now })
-    if ($r.src -eq 'controls') {
+    if ($r.src -eq 'controls' -and $r.k -ne 'flight_mouse') {
         # a key: click it and press the new one; several keys side by side
         $keys = Keys-Of $now
         if ($section) {

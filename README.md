@@ -1,16 +1,34 @@
 # Vice City UI and key presets for LARP AMD 4.7.1
 
-![Play page with the sunset skyline, GTA VI logo and pink Play button](https://raw.githubusercontent.com/bizzlebug/larp-vice-city-ui/v1.3.0/preview.png)
+![Play page with the sunset skyline, GTA VI logo and pink Play button](https://raw.githubusercontent.com/bizzlebug/larp-vice-city-ui/v1.4.0/preview.png)
 
 An unofficial Windows launcher theme with a Miami skyline, purple backgrounds and pink accents. Requires the [original AMD 4.7.1 Windows release](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.1). The installer checks the original launcher SHA-256 before applying changes.
 
+## New in 1.4.0
+
+[Download the Windows ZIP](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.4.0/Vice-City-UI-1.4.0.zip) for **AMD 4.7.1**. Restore any older theme first.
+
+The standard launcher adds arrow-key flight controls and a mouse flight switch. The optional story trainer adds phone key prompts, menu input capture and a [327-model vehicle spawner](vice-city/vice-menu-input/vehicle-list.md). It checks nearby traffic, remembers a model for the session, prepares keys, starts the engine on first driver entry and offers road-car boost. Tracker removal is experimental. It retries for five seconds and at first driver entry, keeping the factory appearance. Some presets may still trigger alerts.
+
+![Mouse flight and Play with trainer](https://raw.githubusercontent.com/bizzlebug/larp-vice-city-ui/v1.4.0/Trainer140.png)
+
+### Optional story trainer
+
+Follow Install through extraction. For both launchers, use this command **instead of** the normal install command, from the folder containing launcher.cmd.
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\vice-city\theme.ps1 -Trainer
+~~~
+
+Open **vice-city\Trainer.cmd** for the trainer or **launcher.cmd** for ordinary play. Press **Insert** or **F4**, navigate with the arrows, select with Enter and go back with Backspace. On foot, choose **Vehicle → Vehicle spawner** in an open area. Placement checks vehicles only. The trainer loads native plugins from bin\vice-menu-input even when normal LARP mods are disabled. Keep that folder free of other plugins. Back up saves before experimenting.
+
 ## Experimental display and camera settings
 
-![Display with HDR10 output](https://raw.githubusercontent.com/bizzlebug/larp-vice-city-ui/v1.3.0/Display471.png)
+![Display with HDR10 output](https://raw.githubusercontent.com/bizzlebug/larp-vice-city-ui/v1.4.0/Display471.png)
 
 **Display → HDR10 output** defaults to Off. Enable Windows HDR on your gaming display first. This passes LARP_HDR=1 to the existing renderer. An SDR display can still give SDR output.
 
-![Graphics camera settings](https://raw.githubusercontent.com/bizzlebug/larp-vice-city-ui/v1.3.0/Graphics471.png)
+![Graphics camera settings](https://raw.githubusercontent.com/bizzlebug/larp-vice-city-ui/v1.4.0/Graphics471.png)
 
 **Graphics → Camera effects** has separate **Speed vignette** and **Aim vignette** switches. Both default to On. Leave the regular vignette setting unchanged when comparing. Turning either switch off selects the included experimental larp-vice.exe for play and shader preparation. This can rebuild shaders and affect exposure as well as edge shading. The runtime checks the game build and original instructions before changing memory. Game files and the original larp.exe stay intact. Turn both back on to use the stock runtime.
 
@@ -18,26 +36,26 @@ Clear conflicting Advanced switches or manual overrides, save, then restart the 
 
 ## Keyboard and mouse controls
 
-![Controls page with GTA V PC and LARP Classic presets](https://raw.githubusercontent.com/bizzlebug/larp-vice-city-ui/v1.3.0/controls.png)
+![Controls page with GTA V PC and LARP Classic presets](https://raw.githubusercontent.com/bizzlebug/larp-vice-city-ui/v1.4.0/controls.png)
 
 Open **Controls** and select **GTA V PC** or **LARP Classic**. Click a binding and press the new key or mouse button. Use **+** for alternatives where supported, **Delete** to clear a slot and **Discard** to cancel unsaved changes. Search by action or key name, such as `NUM8`. Select **Save** and restart the game.
 
-The GTA V-inspired preset covers 44 entries including menus, puzzles and flight. Use Shift to sprint, Space to jump or handbrake, F to enter vehicles, E for D-pad Right interactions or the horn, and H for headlights. With Num Lock on, use Num 8/5 for pitch and Num 4/6 for roll.
+The GTA V-inspired preset covers menus, puzzles and flight. Use Shift to sprint, Space to jump or handbrake, F to enter vehicles, E for D-pad Right interactions or the horn, and H for headlights. Use the arrow keys or Num 8/5 and 4/6 for pitch and roll. The GTA V PC preset also enables mouse flight. Pull back to climb. Search for Mouse flight to disable it.
 
 LARP shares some actions across controller buttons. R sends the contextual X action and cannot guarantee a dedicated reload. Primary mouse triggers remain game-controlled. Presets enable keyboard driving. Installation alone leaves your controls untouched. Back up `controls.ini` before saving a preset if you want to recover custom mappings later. Restoring the launcher keeps saved controls.
 
 ## Upgrading from an earlier theme
 
-Finish shader preparation and close the launcher and game. Run the restore command below with your old theme still in place before replacing the vice-city folder. For 1.2.0 on AMD 4.7.1, then follow Install.
+Finish shader preparation and close the launcher and game. Run the restore command below with your old theme still in place before replacing the vice-city folder. For 1.2.0 or 1.3.0 on AMD 4.7.1, then follow Install.
 
 ## Upgrading from 4.7
 
-For a themed 4.7 installation, restore the original 4.7 launcher before updating LARP. Update to AMD 4.7.1, then install theme 1.3.0. If you already have stock 4.7.1, go straight to Install. Keep your controls.ini. The 4.7.1 update requires a one-time shader rebuild. [Theme for 4.7](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.1.0).
+For a themed 4.7 installation, restore the original 4.7 launcher before updating LARP. Update to AMD 4.7.1, then install theme 1.4.0. If you already have stock 4.7.1, go straight to Install. Keep your controls.ini. The 4.7.1 update requires a one-time shader rebuild. [Theme for 4.7](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.1.0).
 
 ## Install
 
 1. Finish any shader build and close the launcher.
-2. [Download the theme ZIP](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.3.0/Vice-City-UI-1.3.0.zip). Extract the entire `vice-city` folder next to `launcher.cmd`. Keep that folder there for the artwork.
+2. [Download the theme ZIP](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.4.0/Vice-City-UI-1.4.0.zip). Extract the entire `vice-city` folder next to `launcher.cmd`. Keep that folder there for the artwork.
 3. Open PowerShell in the folder containing `launcher.cmd` and run
 
 ```powershell
@@ -72,7 +90,9 @@ cargo build --release --locked -p larp
 Copy-Item target/release/larp.exe tools/vice-city/larp-vice.exe
 ~~~
 
-Copy tools/vice-city next to launcher.cmd and follow Install. The companion is built from AMD 4.7.1 with changes in apps/larp/src/hooks.rs and run.rs.
+Use the **vice-city** scripts from this UI repository at v1.4.0. Copy the normal larp-vice.exe built above into that folder. The normal runtime is unchanged from 1.3.0.
+
+For the optional trainer, repeat the Rust build in a separate checkout at [vice-ui-1.4.0](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.4.0), naming the output **larp-trainer-menu.exe** in vice-city. Build [ViceHook and ViceMenu](https://github.com/bizzlebug/vicehook/tree/42c932e1a348b3160be97f69099fa740a7ac1b30) with MSVC and CMake in Release mode. Put ViceHook.dll and ViceMenu.asi in vice-city/vice-menu-input beside the included notices. Copy vice-city next to launcher.cmd and follow Install.
 
 ## Credits
 
