@@ -165,6 +165,10 @@ function Camera-Option($key, $label, $hint, $default) {
 foreach ($tab in $data.tabs) {
     foreach ($section in $tab.sections) {
         foreach ($row in $section.rows) {
+            if ($row.src -eq 'options' -and $row.k -eq 'gpu_debug') {
+                $row.a = 'Collect extra GPU crash details (DRED). This can affect performance. Turn on when collecting crash logs, or compare the same benchmark with it off.'
+                $row.restart = $true
+            }
             if ($row.src -eq 'options' -and $row.k -eq 'compile_threads') {
                 $row.c = @('max','default','4','2')
                 $row.a = 'If pipeline preparation stalls near the end, try 4 or 2 threads on the next launch. Fewer threads can slow a full build.'
@@ -201,6 +205,7 @@ $expTab = [pscustomobject]@{
         }
         [pscustomobject]@{
             name='Rendering'; rows=@(
+                (Camera-Option 'exp_ray_guard' 'Ray tracing input checks' 'Skip invalid rays in three shaders linked to GPU hangs. Experimental. Requires stock 4.7.3 shader replacements. Switching may reload pipelines.' 'off')
                 (Camera-Option 'exp_window_cull_order' 'Night window flicker fix' 'Keep building windows lit consistently at night. Compare the same skyline while slowly moving the camera.' 'off')
                 (Camera-Option 'exp_indirect_draw_budget' 'Pipeline stutter reduction' 'Limit waits for eligible draws while driving. Uses your Pipeline wait value, or 8 ms if set to Full. A new object may appear a frame late.' 'off')
             )
@@ -219,7 +224,7 @@ $expTab = [pscustomobject]@{
     )
 }
 # Only master controls count as experiments. Keep the tuning values on reset.
-$expPRs = @{ exp_audio_offload=1161; exp_window_cull_order=1127; exp_indirect_draw_budget=1126; exp_frame_pacing=1103; exp_mvfg=1102 }
+$expPRs = @{ exp_audio_offload=1161; exp_ray_guard=1150; exp_window_cull_order=1127; exp_indirect_draw_budget=1126; exp_frame_pacing=1103; exp_mvfg=1102 }
 $expRows = @($expTab.sections | ForEach-Object { $_.rows } | Where-Object { $expPRs.ContainsKey($_.k) })
 foreach ($row in $expRows) {
     if (!$row.names) { $row | Add-Member -NotePropertyName names -NotePropertyValue ([pscustomobject]@{off='Off';on='On'}) }

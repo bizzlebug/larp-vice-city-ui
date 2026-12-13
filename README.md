@@ -1,10 +1,22 @@
-# Vice City UI 1.5.2 for LARP AMD 4.7.3
+# Vice City UI 1.5.3 for LARP AMD 4.7.3
 
-**[Download the standard launcher](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.2/Vice-City-UI-1.5.2.zip)** · [Install](#install) · [Upgrade](#upgrading) · [Recover bindings](#recover-existing-bindings) · [Save Manager](#save-manager) · [Release notes and checksum](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.2)
+**[Download the standard launcher](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.3/Vice-City-UI-1.5.3.zip)** · [Install](#install) · [Upgrade](#upgrading) · [Recover bindings](#recover-existing-bindings) · [Save Manager](#save-manager) · [Release notes and checksum](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.3)
 
-![Play page showing the active audio experiment on AMD 4.7.3](Play473.png)
+![Play page showing the active ray tracing experiment on AMD 4.7.3](Play473.png)
 
-An unofficial Windows launcher for the [original AMD 4.7.3 Windows package](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3). The standard download includes the launcher and its companion executable. It contains no game files or trainer components. The [optional story trainer edition](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.1-trainer) has its own source, download and setup instructions.
+An unofficial Windows launcher for the [original AMD 4.7.3 Windows package](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3). The standard download includes the launcher and its companion executable. It contains no game files or trainer components. The [optional story trainer edition](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.3-trainer) has its own source, download and setup instructions.
+
+## Ray tracing input checks
+
+Under **Experimental → Rendering**, enable **Ray tracing input checks**, save and restart. This tests a proposed workaround for [#1150](https://github.com/iceboerg00/larp-amd/issues/1150). It skips rays with non-finite coordinates or a zero direction vector at 23 inline ray queries across three replacement shaders. It needs the stock AMD 4.7.3 shader set. The launcher checks those files and creates an isolated copy in the cache. A switch may trigger a pipeline reload. Turn it off and restart to return to the original shader folder.
+
+![Experimental tab with only ray tracing input checks enabled](Experimental473.png)
+
+Keep **GPU crash data** on when collecting crash evidence. To measure its overhead, leave the ray checks off and run the same benchmark with crash data on and off. You can compare the selected modes in the system log. A successful drive cannot establish a fix for intermittent crashes.
+
+Thanks to [amarovndres](https://github.com/larpcity/larp/issues/5420#issuecomment-7657979145) for the validation idea and [Kovcsvok](https://github.com/iceboerg00/larp-amd/issues/1150#issuecomment-7673438772), dvdtiago and yebiwaka for crash reports and tests.
+
+[Benchmark results and limits](benchmarks/1150.md)
 
 ## Audio and weather
 
@@ -33,13 +45,13 @@ Thanks to [GnarlySloth for the archive request](https://github.com/iceboerg00/la
 ## Controls and graphics
 
 - **Recover missing controls.** See the active file, import earlier keyboard and mouse bindings, and review changes before saving. Thanks to [massa-bixo for testing Pattern 2 and finding the file conflict](https://github.com/iceboerg00/larp-amd/issues/1143#issuecomment-7665380519).
-- **Test four graphics changes separately.** All start off. The Play page shows which experiments are selected. **Turn all off** clears them together.
+- **Test five graphics options and audio processing separately.** All start off. The Play page shows which experiments are selected. **Turn all off** clears them together.
 - **AMD 4.7.3 support.** Keeps the launcher’s searchable control presets, mouse flight, HDR10 settings, shader build thread choices and camera effects.
 
 ## Install
 
 1. Close the game and launcher. Back up your settings and saves. Use a clean LARP AMD **4.7.3** Windows installation.
-2. Extract **Vice-City-UI-1.5.2.zip** from the release assets. Keep the entire `vice-city` folder next to `launcher.cmd`. GitHub’s automatic source archives omit compiled programs.
+2. Extract **Vice-City-UI-1.5.3.zip** from the release assets. Keep the entire `vice-city` folder next to `launcher.cmd`. GitHub’s automatic source archives omit compiled programs.
 3. In PowerShell, from the folder containing `launcher.cmd`, run
 
 ~~~powershell
@@ -56,14 +68,15 @@ Open `launcher.cmd`. The installer verifies the original launcher and options ta
 
 ## Experimental
 
-![Audio processing and its thread and buffer settings](Experimental473.png)
+![Audio processing and its thread and buffer settings](Audio473.png)
 
-All five experiments default to off. Save the settings and restart the game after each change. **Turn all off** turns off all five experiments. The choices persist in `launcher.ini` until you turn them off.
+All six experiments default to off. Save the settings and restart the game after each change. **Turn all off** turns off all six experiments. The choices persist in `launcher.ini` until you turn them off.
 
-For a comparison, first try the same spot or benchmark route with all five off. Select just one change and repeat the route. Choose **mine** in Benchmark to test frame generation. The fixed benchmark disables frame generation. F9 shows performance in game. The next launch replaces `logs\play.log` and `logs\system.log`, so save the logs after each run.
+For a comparison, first try the same spot or benchmark route with all six off. Select just one change and repeat the route. Choose **mine** in Benchmark to test frame generation. The fixed benchmark disables frame generation. F9 shows performance in game. The next launch replaces `logs\play.log` and `logs\system.log`, so save the logs after each run.
 
 | Option | What to check |
 | --- | --- |
+| [Ray tracing input checks](https://github.com/iceboerg00/larp-amd/issues/1150) | Test repeated entries into the world with GPU crash data on. Watch for device loss, missing reflections or broken lighting. |
 | [Asynchronous audio processing](https://github.com/iceboerg00/larp-amd/issues/1161) | Listen for crackling, latency or missing audio during a busy drive. |
 | [Night window flicker fix](https://github.com/iceboerg00/larp-amd/pull/1127) | Pan the camera across a skyline at night. Check whether a building's lit windows flicker or change colour. |
 | [Pipeline stutter reduction](https://github.com/iceboerg00/larp-amd/pull/1126) | Compare short freezes while driving. An eligible draw can be skipped for one frame. A saved numeric **Pipeline wait** is respected. Full becomes 8 ms for this run only. Set 8 ms manually for both runs if you want to isolate the change to indirect draws. |
@@ -107,7 +120,7 @@ Pattern 2 sends Xbox X for headlights while driving. The default layout uses B. 
 - **Graphics → Camera effects** has independent **Speed vignette** and **Aim vignette** switches. Both default to On. Disabling either is experimental and may change exposure or trigger shader rebuilding.
 - The shader compilation thread selector offers **4** and **2** for systems where pipeline preparation stalls. Fewer threads may slow a full build.
 
-By default the launcher uses the stock executable. Enabling an experiment or Pattern 2, or disabling either vignette, selects `larp-vice.exe` for play, shader preparation and benchmarks. Clear conflicting advanced switches before comparing settings.
+By default the launcher uses the stock executable. The ray tracing input checks work with either runtime. Enabling another experiment or Pattern 2, or disabling either vignette, selects `larp-vice.exe` for play, shader preparation and benchmarks. Clear conflicting advanced switches before comparing settings.
 
 ## Restore before upgrading
 
@@ -121,12 +134,12 @@ The script verifies the installed launcher and backup before restoring the origi
 
 ## Build and verification
 
-Save Manager runs in the launcher. The packaged companion is built from [the standard runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.2-standard). Follow the [Windows build instructions](https://github.com/bizzlebug/larp-amd/blob/vice-ui-1.5.2-standard/tools/vice-city/README.md#build-and-install) in a neutral build directory. Use the exact source tag and the `vice-city` scripts from this UI release.
+Launcher 1.5.3 retains the 1.5.2 runtime binaries. The packaged companion is built from [the standard runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.3-standard). Follow the [Windows build instructions](https://github.com/bizzlebug/larp-amd/blob/vice-ui-1.5.3-standard/tools/vice-city/README.md#build-and-install) in a neutral build directory. Build the three optional shaders using the same instructions. Put the generated `ray-guard` folder beside `ray-guard.ps1` in the launcher source from this release.
 
 For an offline installation and restore check, run the following command with the release ZIP and a clean, unpacked 4.7.3 installation.
 
 ~~~powershell
-python tests/test_release.py Vice-City-UI-1.5.2.zip C:\LARP\stock473
+python tests/test_release.py Vice-City-UI-1.5.3.zip C:\LARP\stock473
 ~~~
 
 The tests use temporary folders. In-game performance, image quality and hardware compatibility still need community testing.
