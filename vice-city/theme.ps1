@@ -37,7 +37,11 @@ if ($Restore) {
     Write-Output 'Original launcher restored.'
     return
 }
-if ($current -ne $stock) { throw 'Requires the unmodified Windows AMD 4.7.1 launcher.' }
+# 4.7.1 and 4.7.2 have identical launcher scripts but different option tables.
+if ((Get-FileHash -LiteralPath (Join-Path $bin 'launcher-options.json')).Hash -ne '978FB046555D6491C61BD13D9E350477FC6D7FBA146C9B68469743FBAE02784E') {
+    throw 'Install the original AMD 4.7.2 Windows package first.'
+}
+if ($current -ne $stock) { throw 'Requires the unmodified Windows AMD 4.7.2 launcher.' }
 if ((Test-Path $backup) -and (Get-FileHash $backup).Hash -ne $stock) { throw 'Unexpected backup file.' }
 $content = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'launcher2.ps1'))
 foreach ($asset in 'vice-logo.png','vice-sunset.png') {

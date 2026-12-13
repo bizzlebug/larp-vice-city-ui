@@ -1,4 +1,4 @@
-﻿# Modified 2026-12-12: Vice City theme and keyboard editor. GPL-3.0. Based on iceboerg00/larp-amd amd-4.7.1.
+﻿# Modified 2026-12-13: Vice City theme and keyboard editor. GPL-3.0. Based on iceboerg00/larp-amd amd-4.7.2.
 # The new launcher window (WPF, Windows PowerShell 5.1): the Play page, the benchmark, every option of the
 # in-game menu (F10), the keys, the fixes of options.ini and the tools, with a search over all options.
 # The options and their values come from launcher-options.json beside this file, made from the game's
@@ -147,10 +147,18 @@ function Camera-Option($key, $label, $hint, $default) {
         c=@('off','on'); restart=$true
     }
 }
-$displayTab = $data.tabs | Where-Object name -eq 'Display'
-$displayTab.sections[0].rows = @(
-    Camera-Option 'hdr' 'HDR10 output' 'Enable HDR in Windows first. LARP falls back to SDR if the display is in SDR mode.' 'off'
-) + $displayTab.sections[0].rows
+# 4.7.2 supplies HDR10 and paper white through launcher-options.json.
+foreach ($tab in $data.tabs) {
+    foreach ($section in $tab.sections) {
+        foreach ($row in $section.rows) {
+            if ($row.src -eq 'options' -and $row.k -eq 'compile_threads') {
+                $row.c = @('max','default','4','2')
+                $row.a = 'If pipeline preparation stalls near the end, try 4 or 2 threads on the next launch. Fewer threads can slow a full build.'
+                $row.restart = $true
+            }
+        }
+    }
+}
 $graphicsTab = $data.tabs | Where-Object name -eq 'Graphics'
 $graphicsTab.sections = @(
     [pscustomobject]@{

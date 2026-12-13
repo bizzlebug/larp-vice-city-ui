@@ -119,13 +119,15 @@ if ($opt['shader_replace'] -notin 'on', 'off') {
 }
 
 # launcher.ini: the console on its first line, then the launcher's own `key = value` lines.
-$mine = @{ hdr = 'off'; speed_vignette = 'on'; aim_vignette = 'on'; perf_overlay = 'off'; defer_lists = 'on'; list_priority = 'above'; unpack_threads = 'default'; advanced = 'none'; cache_dir = 'default' }
+$mine = @{ hdr = 'off'; hdr_paper_white = 'default'; speed_vignette = 'on'; aim_vignette = 'on'; perf_overlay = 'off'; defer_lists = 'on'; list_priority = 'above'; unpack_threads = 'default'; advanced = 'none'; cache_dir = 'default' }
 $own = Join-Path $here 'launcher.ini'
 if (Test-Path $own) {
     foreach ($line in @(Get-Content $own | Select-Object -Skip 1)) {
         if ($line -match '^\s*([a-z_]+)\s*=\s*(.*?)\s*$' -and $mine.ContainsKey($Matches[1])) { $mine[$Matches[1]] = $Matches[2] }
     }
 }
+if ($mine['hdr'] -notin 'off', 'on') { throw "${own}: hdr is off or on, not $($mine['hdr'])" }
+if ($mine['hdr_paper_white'] -ne 'default' -and ($mine['hdr_paper_white'] -notmatch '^[0-9]{2,3}$' -or [int]$mine['hdr_paper_white'] -lt 80 -or [int]$mine['hdr_paper_white'] -gt 500)) { throw "${own}: hdr_paper_white is default or a number from 80 to 500, not $($mine['hdr_paper_white'])" }
 if ($mine['defer_lists'] -notin 'off', 'on') { throw "${own}: defer_lists is off or on, not $($mine['defer_lists'])" }
 if ($mine['list_priority'] -notin 'normal', 'above', 'highest') { throw "${own}: list_priority is normal, above or highest, not $($mine['list_priority'])" }
 if ($mine['unpack_threads'] -notin 'default', '4', '6', '8', '12') { throw "${own}: unpack_threads is default, 4, 6, 8 or 12, not $($mine['unpack_threads'])" }
@@ -224,7 +226,7 @@ if ($opt['byte_views'] -eq 'off') { $env:LARP_BYTE_VIEWS = '0' }
 if ($opt['shader_replace'] -eq 'off') { $none = Join-Path $bin 'shader-replace-none'; New-Item -ItemType Directory -Force $none | Out-Null; $env:LARP_SHADER_REPLACE = $none }
 
 $runtime = Join-Path $bin 'larp.exe'
-if ($mine.hdr -eq 'on') { $env:LARP_HDR = '1' }
+if ($mine['hdr'] -eq 'on') { $env:LARP_HDR = '1'; if ($mine['hdr_paper_white'] -ne 'default') { $env:LARP_HDR_PAPER_WHITE = $mine['hdr_paper_white'] } }
 if ($mine.speed_vignette -eq 'off') { $env:LARP_SPEED_VIGNETTE = '0' }
 if ($mine.aim_vignette -eq 'off') { $env:LARP_AIM_VIGNETTE = '0' }
 # The launcher's own options, after options.ini's (an advanced switch wins over both).
