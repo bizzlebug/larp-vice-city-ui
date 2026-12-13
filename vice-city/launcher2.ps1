@@ -197,6 +197,8 @@ $classicKeys = @{
     dpad_right = 'RIGHT'
     aim_key = 'Z'
     shoot_key = 'X'
+    keyboard_driving = '1'
+    vehicle_action = 'none'
     handbrake = 'SPACE'
     right_stick_mouse = 'ALT'
     horn = 'G'
@@ -250,8 +252,8 @@ $hints = @{
     enter_vehicle = 'Enter or leave a vehicle. Also activates Y interactions.'
     focus = 'Activate the special ability by clicking both sticks together.'
     handbrake = 'Hold to apply the handbrake while driving.'
-    headlights = 'Toggle lights in a vehicle. Hold to duck where supported.'
-    horn = 'Hold while driving to sound the horn. Overrides the on-foot key.'
+    headlights = 'Tap to toggle the lights. Uses Xbox B by default and Xbox X on Pattern 2.'
+    horn = 'Hold to sound the horn. With a horn key set on Pattern 2, the on-foot left stick key no longer honks.'
     interact = 'Use a D-pad Right interaction. For Y prompts, use the vehicle entry key.'
     jump = 'Melee or contextual X action. Reload depends on the game context.'
     left_stick_drag = 'Hold and move the mouse to operate the left stick in puzzles.'
@@ -271,6 +273,25 @@ foreach ($row in $controlsTab.sections.rows) {
     $row.l = $row.l -replace '^Sprint / Horn \(LS\)$','Sprint (LS)'
     $row.a = $row.a -replace ' Unbound by default.*$', ''
 }
+$vehicleGroup = $controlsTab.sections | Where-Object { $_.rows.k -contains 'headlights' }
+$vehicleGroup.rows = @(
+    [pscustomobject]@{
+        src='controls'; k='keyboard_driving'; l='Keyboard driving'; ph='1'; c=@('0','1'); restart=$true
+        names=[pscustomobject]@{ '0'='Off'; '1'='On' }
+        a='Use movement keys for gas and brake. Turn this on for Pattern 2 and vehicle bindings.'
+    }
+    [pscustomobject]@{
+        src='launcher'; k='vehicle_layout'; l='Vehicle layout'; dflt='default'; c=@('default','pattern2'); restart=$true
+        names=[pscustomobject]@{ default='Default'; pattern2='Pattern 2' }
+        a='Choose Pattern 2 if you use the second control layout in the game. This runs the Vice City companion.'
+        needs=@{ id='controls:keyboard_driving'; on=@('1'); why='Turn on Keyboard driving to use this layout.' }
+    }
+    [pscustomobject]@{
+        src='controls'; k='vehicle_action'; l='Vehicle interaction (X)'; ph='none'; c=@(); restart=$true
+        a='Extra X key for Pattern 2. Assigning Shift replaces lean while driving. The game chooses the action, which can include headlights.'
+        needs=@{ id='launcher:vehicle_layout'; on=@('pattern2'); why='Available on Pattern 2 with Keyboard driving on.' }
+    }
+) + @($vehicleGroup.rows)
 $classicKeys['flight_mouse'] = 'off'
 $gtaKeys['flight_mouse'] = 'on'
 $flightGroup = $controlsTab.sections | Where-Object { $_.rows.k -contains 'flight_pitch_up' }
@@ -329,6 +350,12 @@ if ((Test-Path -LiteralPath $flightPending) -and (Test-Path -LiteralPath $contro
     }
 }
 $keySet = Read-Ini $controlsFile '[;#]'
+# The runtime accepts aliases for 0 and 1. Keep the original text until the user edits this setting.
+if ($keySet.ContainsKey('keyboard_driving')) {
+    $keySet.keyboard_driving = if ($keySet.keyboard_driving -in '1','true','on') { '1' } else { '0' }
+} elseif ($keySet.profile -in 'custom','modern') {
+    $keySet.keyboard_driving = '0'
+}
 $mineSet = Read-Launcher
 # the game's own values of its settings (title-values.ini, which the game writes at every start): what
 # "game default" stands for; empty until the game has run once with a build that writes it
@@ -359,6 +386,7 @@ function Value-Text([string]$id, [string]$v) { if ($id -eq 'state:console') { if
 function Real([string]$id) { $r = $rowsById[$id]; $v = $values[$id]; if ($v -eq 'default' -and $r -and $own.ContainsKey($r.k)) { [string]$own[$r.k] } else { $v } }
 # an option that does nothing as the others stand, and why
 function Idle-Why($r) {
+    if ($r.k -eq 'vehicle_action' -and $values['controls:keyboard_driving'] -ne '1') { return 'Available on Pattern 2 with Keyboard driving on.' }
     $n = $r.needs; if (-not $n) { return '' }
     $v = Real ([string]$n.id)
     if (($n.on -and @($n.on) -notcontains $v) -or ($n.off -and @($n.off) -contains $v)) { [string]$n.why } else { '' }
@@ -738,12 +766,12 @@ function New-Row($r, [string]$q = '', $section = $null) {
     $why = Idle-Why $r
     $right = New-Object Windows.Controls.StackPanel; $right.Orientation = 'Horizontal'
     $list = @($r.c | Where-Object { -not ($r.cardChoices -and $r.cardChoices.PSObject.Properties[$_] -and $r.cardChoices.$_ -ne $vendor) -or $_ -eq $now })
-    if ($r.src -eq 'controls' -and $r.k -ne 'flight_mouse') {
+    if ($r.src -eq 'controls' -and -not $list.Count) {
         # a key: click it and press the new one; several keys side by side
         $keys = Keys-Of $now
         if ($section) {
             foreach ($o in $section.rows) {
-                if ($o -ne $r -and $o.src -eq 'controls' -and @(Keys-Of $values[(Row-Id $o)] | Where-Object { $keys -contains $_ }).Count) { [void]$head.Children.Add((Tag-Block "also: $($o.l)" $accent)); break }
+                if ($o -ne $r -and $o.src -eq 'controls' -and -not $o.c.Count -and @(Keys-Of $values[(Row-Id $o)] | Where-Object { $keys -contains $_ }).Count) { [void]$head.Children.Add((Tag-Block "also: $($o.l)" $accent)); break }
             }
         }
         $i = 0
@@ -1476,10 +1504,13 @@ function Save-All {
     if ($set.Count) { Write-Ini $settingsFile $set '[picture]' }
     if ($o.Count) { Write-Ini $ini $o }
     if ($keys.Count) {
-        $keys.profile = 'custom'
-        if ($script:applyDriving -or -not $keySet.ContainsKey('keyboard_driving')) { $keys.keyboard_driving = '1' }
-        if ($script:applyDriving -or -not $keySet.Count) {
-            foreach ($name in $classicKeys.Keys) { $keys[$name] = $values["controls:$name"] }
+        # Changing driving mode alone leaves the selected profile and its key bindings intact.
+        if ($script:applyDriving -or $keys.Count -gt 1 -or -not $keys.ContainsKey('keyboard_driving')) {
+            $keys.profile = 'custom'
+            if (-not $keySet.ContainsKey('keyboard_driving')) { $keys.keyboard_driving = $values['controls:keyboard_driving'] }
+            if ($script:applyDriving -or -not $keySet.Count -or ($keySet.Count -eq 1 -and $keySet.ContainsKey('keyboard_driving'))) {
+                foreach ($name in $classicKeys.Keys) { $keys[$name] = $values["controls:$name"] }
+            }
         }
         Write-Ini $controlsFile $keys
         $script:applyDriving = $false

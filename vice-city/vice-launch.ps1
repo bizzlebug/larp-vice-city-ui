@@ -119,13 +119,14 @@ if ($opt['shader_replace'] -notin 'on', 'off') {
 }
 
 # launcher.ini: the console on its first line, then the launcher's own `key = value` lines.
-$mine = @{ hdr = 'off'; hdr_paper_white = 'default'; speed_vignette = 'on'; aim_vignette = 'on'; perf_overlay = 'off'; defer_lists = 'on'; list_priority = 'above'; unpack_threads = 'default'; advanced = 'none'; cache_dir = 'default' }
+$mine = @{ vehicle_layout = 'default'; hdr = 'off'; hdr_paper_white = 'default'; speed_vignette = 'on'; aim_vignette = 'on'; perf_overlay = 'off'; defer_lists = 'on'; list_priority = 'above'; unpack_threads = 'default'; advanced = 'none'; cache_dir = 'default' }
 $own = Join-Path $here 'launcher.ini'
 if (Test-Path $own) {
     foreach ($line in @(Get-Content $own | Select-Object -Skip 1)) {
         if ($line -match '^\s*([a-z_]+)\s*=\s*(.*?)\s*$' -and $mine.ContainsKey($Matches[1])) { $mine[$Matches[1]] = $Matches[2] }
     }
 }
+if ($mine.vehicle_layout -notin 'default', 'pattern2') { throw "${own}: vehicle_layout must be default or pattern2." }
 if ($mine['hdr'] -notin 'off', 'on') { throw "${own}: hdr is off or on, not $($mine['hdr'])" }
 if ($mine['hdr_paper_white'] -ne 'default' -and ($mine['hdr_paper_white'] -notmatch '^[0-9]{2,3}$' -or [int]$mine['hdr_paper_white'] -lt 80 -or [int]$mine['hdr_paper_white'] -gt 500)) { throw "${own}: hdr_paper_white is default or a number from 80 to 500, not $($mine['hdr_paper_white'])" }
 if ($mine['defer_lists'] -notin 'off', 'on') { throw "${own}: defer_lists is off or on, not $($mine['defer_lists'])" }
@@ -227,6 +228,7 @@ if ($opt['shader_replace'] -eq 'off') { $none = Join-Path $bin 'shader-replace-n
 
 $runtime = Join-Path $bin 'larp.exe'
 if ($mine['hdr'] -eq 'on') { $env:LARP_HDR = '1'; if ($mine['hdr_paper_white'] -ne 'default') { $env:LARP_HDR_PAPER_WHITE = $mine['hdr_paper_white'] } }
+if ($mine.vehicle_layout -eq 'pattern2') { $env:LARP_VEHICLE_LAYOUT = '2' }
 if ($mine.speed_vignette -eq 'off') { $env:LARP_SPEED_VIGNETTE = '0' }
 if ($mine.aim_vignette -eq 'off') { $env:LARP_AIM_VIGNETTE = '0' }
 # The launcher's own options, after options.ini's (an advanced switch wins over both).
@@ -240,11 +242,11 @@ if ($mine['advanced'] -ne 'none') {
         if ($pair -match '^\s*(?:LARP_)?([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$') { Set-Item ('env:LARP_' + $Matches[1].ToUpperInvariant()) $Matches[2]; Write-Host "advanced: LARP_$($Matches[1].ToUpperInvariant())=$($Matches[2])" }
     }
 }
-if ($env:LARP_SPEED_VIGNETTE -eq '0' -or $env:LARP_AIM_VIGNETTE -eq '0') {
+if ($env:LARP_VEHICLE_LAYOUT -eq '2' -or $env:LARP_SPEED_VIGNETTE -eq '0' -or $env:LARP_AIM_VIGNETTE -eq '0') {
     $runtime = Join-Path $bin 'larp-vice.exe'
-    if (-not (Test-Path -LiteralPath $runtime)) { throw 'Camera effects need bin\larp-vice.exe. Restore both vignette settings to On to use stock LARP.' }
+    if (-not (Test-Path -LiteralPath $runtime)) { throw 'Pattern 2 and camera effects need bin\larp-vice.exe. Reinstall the full Vice City UI package.' }
 }
-Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE"
+Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE | Vehicle layout: $($mine.vehicle_layout)"
 # A benchmark that starts by itself: the runs, one route or all, and fixed settings where asked for (they fix
 # the options for this run only; settings.ini stays as it is).
 if ($BenchRuns -gt 0) {
