@@ -1,24 +1,24 @@
-# Vice-City-UI-1.5.0
+# Vice-City-UI-1.5.0-Trainer
 
-[Launcher source and screenshots](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.5.0) · [LARP AMD 4.7.3](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3)
+[Launcher source and screenshots](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.5.0-trainer) · [LARP AMD 4.7.3](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3)
 
 ## Install
 
-1. Close the game and launcher. Back up your settings and saves. Use a clean LARP AMD **4.7.3** Windows installation.
-2. Extract **Vice-City-UI-1.5.0.zip** from the release assets. Keep the entire `vice-city` folder next to `launcher.cmd`. GitHub’s automatic source archives omit compiled programs.
-3. In PowerShell, from the folder containing `launcher.cmd`, run
+Close the game and launcher. Use the clean [AMD 4.7.3 Windows package](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3). If a previous theme is installed, restore it using its own installer before replacing anything. If a previous install left logs in `bin\vice-menu-input`, move the leftover folder to a backup location. Keep a copy of the previous setup.
+
+Extract the whole `vice-city` folder from **Vice-City-UI-1.5.0-Trainer.zip** next to `launcher.cmd`. Install this edition once, using PowerShell in that folder.
 
 ~~~powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\vice-city\theme.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\vice-city\theme.ps1 -Trainer
 ~~~
 
-Open `launcher.cmd`. The installer verifies the original launcher and options table and backs up the stock launcher. It keeps `bin\larp.exe` in place. Switching executables may cause a pipeline cache check or a shader rebuild. Keep your cache.
+- Open `vice-city\Trainer.cmd` for the trainer. Press **Insert** or **F4**, navigate with the arrow keys, select with Enter and go back with Backspace.
+- Open **launcher.cmd** for ordinary play. Both launchers use the same settings. Shader preparation and benchmarks use the standard runtimes.
+- The trainer loads native plugins from `bin\vice-menu-input` even with regular LARP mods disabled. Keep other plugins out of that folder.
 
-## Upgrading
+## Vehicle spawner
 
-**Updating LARP itself?** Keep the old folder as a backup. Install stock 4.7.3 in a new folder. With the game closed, copy your `data` folder, including both saves and storage, and your cache and settings as needed. If your old bindings only exist in `bin\controls.ini`, copy that one file to the new installation’s `bin` folder. Leave the old binaries behind. Then follow [Install](#install).
-
-**Already running a theme on 4.7.3?** [Restore it](#restore-before-upgrading) using its own installer before replacing the old `vice-city` folder. Keep a backup of that folder until the upgrade is complete.
+On foot in an open area, choose **Vehicle → Vehicle spawner**. The [327-model list](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.0-trainer/vice-city/vice-menu-input/vehicle-list.md) includes an optional performance boost for road cars. Placement checks nearby vehicles only. The spawner remembers your model during the session and attempts to prepare the keys and start the engine on entry. Tracker removal remains experimental and some presets can still trigger alerts.
 
 ## Experimental
 
@@ -88,10 +88,12 @@ The script verifies the installed launcher and backup before restoring the origi
 
 The packaged companion is built from [the standard runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.0-standard). Follow the [Windows build instructions](https://github.com/bizzlebug/larp-amd/blob/vice-ui-1.5.0-standard/tools/vice-city/README.md#build-and-install) in a neutral build directory. Use the exact source tag and the `vice-city` scripts from this UI release.
 
+The optional build uses [separate trainer runtime sources](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.0-trainer). Repeat the standard Rust build in a separate checkout with both version variables set to `amd-4.7.3-vice-1.5.0-trainer`. Put its `larp.exe` in `vice-city` as `larp-trainer-menu.exe`. Build [ViceHook and ViceMenu](https://github.com/bizzlebug/vicehook/tree/42c932e1a348b3160be97f69099fa740a7ac1b30) with MSVC and CMake in Release mode. Place `ViceHook.dll` and `ViceMenu.asi` beside the [notices](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.0-trainer/vice-city/vice-menu-input/NOTICE.md) in `vice-city/vice-menu-input`. Keep the standard `larp-vice.exe` in `vice-city`.
+
 For an offline installation and restore check, run the following command with the release ZIP and a clean, unpacked 4.7.3 installation.
 
 ~~~powershell
-python tests/test_release.py Vice-City-UI-1.5.0.zip C:\LARP\stock473
+python tests/test_release.py Vice-City-UI-1.5.0-Trainer.zip C:\LARP\stock473
 ~~~
 
 The tests use temporary folders. In-game performance, image quality and hardware compatibility still need community testing.
@@ -100,4 +102,4 @@ The tests use temporary folders. In-game performance, image quality and hardware
 
 The Experimental tab integrates work from TheDragonClaw-dev ([#1127](https://github.com/iceboerg00/larp-amd/pull/1127), [#1126](https://github.com/iceboerg00/larp-amd/pull/1126)) and neonfile ([#1103](https://github.com/iceboerg00/larp-amd/pull/1103), [#1102](https://github.com/iceboerg00/larp-amd/pull/1102)). These are independently selectable experimental changes from open pull requests.
 
-Based on [LARP AMD](https://github.com/iceboerg00/larp-amd). Launcher code under [GPLv3](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.0/LICENSE.txt). Sunset generated with OpenAI. GTA VI logo and trademarks belong to their respective owners. Unofficial fan project.
+Based on [LARP AMD](https://github.com/iceboerg00/larp-amd). Launcher code under [GPLv3](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.0-trainer/LICENSE.txt). Sunset generated with OpenAI. GTA VI logo and trademarks belong to their respective owners. Unofficial fan project.
