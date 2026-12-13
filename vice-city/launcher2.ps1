@@ -165,6 +165,10 @@ function Camera-Option($key, $label, $hint, $default) {
 foreach ($tab in $data.tabs) {
     foreach ($section in $tab.sections) {
         foreach ($row in $section.rows) {
+            if ($row.src -eq 'options' -and $row.k -eq 'gpu_debug') {
+                $row.a = 'Collect extra GPU crash details (DRED). This can affect performance. Turn on when collecting crash logs, or compare the same benchmark with it off.'
+                $row.restart = $true
+            }
             if ($row.src -eq 'options' -and $row.k -eq 'compile_threads') {
                 $row.c = @('max','default','4','2')
                 $row.a = 'If pipeline preparation stalls near the end, try 4 or 2 threads on the next launch. Fewer threads can slow a full build.'
@@ -179,7 +183,29 @@ $expTab = [pscustomobject]@{
     name = 'Experimental'; hidden = $true
     sections = @(
         [pscustomobject]@{
+            name='Audio'; rows=@(
+                (Camera-Option 'exp_audio_offload' 'Asynchronous audio processing' 'Try this for crackling during traffic or radio playback. Moves decoding and reverb to worker threads. Turn on to adjust the defaults.' 'off')
+                [pscustomobject]@{
+                    src='launcher'; k='exp_apu_threads'; l='Audio decoding threads'
+                    a='Workers for Opus decoding and sample rate conversion. Start with 4.'
+                    c=@('1','2','4','6','8'); dflt='4'; restart=$true
+                }
+                [pscustomobject]@{
+                    src='launcher'; k='exp_dsp_threads'; l='Reverb processing threads'
+                    a='Workers for audio effects. Start with 2. Your existing reverb and volume settings still apply.'
+                    c=@('1','2','3','4'); dflt='2'; restart=$true
+                }
+                [pscustomobject]@{
+                    src='launcher'; k='exp_audio_buffer'; l='Audio buffer'
+                    a='Start at 60 ms. A larger buffer can smooth out brief pauses but may add audio delay.'
+                    c=@('20','40','60','80','100','120'); dflt='60'; restart=$true
+                    names=[pscustomobject]@{ '20'='20 ms'; '40'='40 ms'; '60'='60 ms'; '80'='80 ms'; '100'='100 ms'; '120'='120 ms' }
+                }
+            )
+        }
+        [pscustomobject]@{
             name='Rendering'; rows=@(
+                (Camera-Option 'exp_ray_guard' 'Ray tracing input checks' 'Skip invalid rays in three shaders linked to GPU hangs. Experimental. Requires stock 4.7.3 shader replacements. Switching may reload pipelines.' 'off')
                 (Camera-Option 'exp_window_cull_order' 'Night window flicker fix' 'Keep building windows lit consistently at night. Compare the same skyline while slowly moving the camera.' 'off')
                 (Camera-Option 'exp_indirect_draw_budget' 'Pipeline stutter reduction' 'Limit waits for eligible draws while driving. Uses your Pipeline wait value, or 8 ms if set to Full. A new object may appear a frame late.' 'off')
             )
@@ -197,14 +223,21 @@ $expTab = [pscustomobject]@{
         }
     )
 }
-$expRows = @($expTab.sections | ForEach-Object { $_.rows })
-$expPRs = @{ exp_window_cull_order=1127; exp_indirect_draw_budget=1126; exp_frame_pacing=1103; exp_mvfg=1102 }
+# Only master controls count as experiments. Keep the tuning values on reset.
+$expPRs = @{ exp_audio_offload=1161; exp_ray_guard=1150; exp_window_cull_order=1127; exp_indirect_draw_budget=1126; exp_frame_pacing=1103; exp_mvfg=1102 }
+$expRows = @($expTab.sections | ForEach-Object { $_.rows } | Where-Object { $expPRs.ContainsKey($_.k) })
 foreach ($row in $expRows) {
     if (!$row.names) { $row | Add-Member -NotePropertyName names -NotePropertyValue ([pscustomobject]@{off='Off';on='On'}) }
 }
 $data.tabs = @($data.tabs) + @($expTab)
 $graphicsTab = $data.tabs | Where-Object name -eq 'Graphics'
 $graphicsTab.sections = @(
+    [pscustomobject]@{
+        name='World'
+        rows=@(
+            Camera-Option 'weather_fix' 'Dynamic weather fix' 'Restore changing weather and seasonal cycles if the weather gets stuck. Uses the built-in 4.7.3 fix on supported game builds.' 'off'
+        )
+    }
     [pscustomobject]@{
         name='Camera effects'
         rows=@(
@@ -494,6 +527,14 @@ $keySet = if ($controlSource.path) { Read-ControlKeys ([IO.File]::ReadAllLines($
 $keyNames = @($data.controlsClassic.PSObject.Properties | ForEach-Object { $_.Name }) + @('vehicle_action','melee')
 $script:keysBound = ($keySet.profile -in 'modern','default','custom') -or [bool]@($keyNames | Where-Object { $keySet.ContainsKey($_) }).Count
 $mineSet = Read-Launcher
+# Reflect a previous Advanced switch until a dedicated choice is saved.
+if (!$mineSet.ContainsKey('weather_fix')) {
+    foreach ($pair in ($mineSet.advanced -split ';')) {
+        if ($pair -match '^\s*(?:LARP_)?WEATHER_FIX\s*=\s*(.*?)\s*$') {
+            $mineSet.weather_fix = if ($Matches[1] -eq '1') { 'on' } else { 'off' }
+        }
+    }
+}
 # the game's own values of its settings (title-values.ini, which the game writes at every start): what
 # "game default" stands for; empty until the game has run once with a build that writes it
 $own = Read-Ini (Join-Path $Root 'data\7952987A\title-values.ini') ';'
@@ -523,6 +564,9 @@ function Value-Text([string]$id, [string]$v) { if ($id -eq 'state:console') { if
 function Real([string]$id) { $r = $rowsById[$id]; $v = $values[$id]; if ($v -eq 'default' -and $r -and $own.ContainsKey($r.k)) { [string]$own[$r.k] } else { $v } }
 # an option that does nothing as the others stand, and why
 function Idle-Why($r) {
+    if ($r.k -in 'exp_apu_threads','exp_dsp_threads','exp_audio_buffer' -and $values['launcher:exp_audio_offload'] -ne 'on') {
+        return 'Enable Asynchronous audio processing in Experimental to use this setting.'
+    }
     $mvfg = $values['launcher:exp_mvfg'] -ne 'off'
     if ($mvfg -and $r.k -in 'frame_generator','frame_generation','fg_proxy','xess_fg') {
         return 'MVFG takes priority for this launch. Switch it off in Experimental to use this value.'
@@ -1632,14 +1676,18 @@ function Show-Experiments {
     $reset.IsEnabled = $active.Count -gt 0
     $guide = New-Object Windows.Controls.StackPanel
     [void]$guide.Children.Add((Text $summary 17 $accent 'SemiBold'))
-    $hint = Text 'Change one option, save and restart. Compare the same route in game or use the Mine setting in Benchmark. Tests stay on until you turn them off.' 13 $muted
+    $hint = Text 'Save and restart after each change. Compare the same route with one experiment at a time. Turning all off keeps your audio tuning for later.' 13 $muted
     $hint.Margin = '0,5,0,0'
     [void]$guide.Children.Add($hint)
     $panel = Frame-Row $guide $reset '18,14'
     $panel.Background = Brush '#302039'; $panel.BorderBrush = Brush '#5D3357'
     $panel.BorderThickness = '1'; $panel.CornerRadius = '8'
     [void]$ui.Content.Children.Add($panel)
-    Show-Rows $expTab.sections
+    if ($values['launcher:exp_audio_offload'] -eq 'on') { Show-Rows $expTab.sections }
+    else {
+        $audio = [pscustomobject]@{ name='Audio'; rows=@($expTab.sections[0].rows[0]) }
+        Show-Rows (@($audio) + @($expTab.sections | Select-Object -Skip 1))
+    }
 }
 function Show-Rows($sections, [string]$q = '') {
     $c = $ui.Content

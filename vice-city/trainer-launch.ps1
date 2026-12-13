@@ -124,12 +124,37 @@ if ($opt['shader_replace'] -notin 'on', 'off') {
 # launcher.ini: the console on its first line, then the launcher's own `key = value` lines.
 $mine = @{ vehicle_layout = 'default'; hdr = 'off'; hdr_paper_white = 'default'; speed_vignette = 'on'; aim_vignette = 'on'; perf_overlay = 'off'; defer_lists = 'on'; list_priority = 'above'; unpack_threads = 'default'; advanced = 'none'; cache_dir = 'default' }
 $experiments = 'exp_window_cull_order','exp_indirect_draw_budget','exp_frame_pacing','exp_mvfg'
+$mine.exp_audio_offload = 'off'
+$mine.exp_ray_guard = 'off'
+$mine.exp_apu_threads = '4'
+$mine.exp_dsp_threads = '2'
+$mine.exp_audio_buffer = '60'
+$mine.weather_fix = $null
 foreach ($key in $experiments) { $mine[$key] = 'off' }
 $own = Join-Path $here 'launcher.ini'
 if (Test-Path $own) {
     foreach ($line in @(Get-Content $own | Select-Object -Skip 1)) {
         if ($line -match '^\s*([a-z_]+)\s*=\s*(.*?)\s*$' -and $mine.ContainsKey($Matches[1])) { $mine[$Matches[1]] = $Matches[2] }
     }
+}
+if ($null -eq $mine.weather_fix) {
+    $mine.weather_fix = 'off'
+    foreach ($pair in ($mine.advanced -split ';')) {
+        if ($pair -match '^\s*(?:LARP_)?WEATHER_FIX\s*=\s*(.*?)\s*$') {
+            $mine.weather_fix = if ($Matches[1] -eq '1') { 'on' } else { 'off' }
+        }
+    }
+}
+$choices = @{
+    weather_fix = 'off','on'
+    exp_audio_offload = 'off','on'
+    exp_ray_guard = 'off','on'
+    exp_apu_threads = '1','2','4','6','8'
+    exp_dsp_threads = '1','2','3','4'
+    exp_audio_buffer = '20','40','60','80','100','120'
+}
+foreach ($key in $choices.Keys) {
+    if ($mine[$key] -notin $choices[$key]) { throw "Invalid $key in launcher.ini. Choose $($choices[$key] -join ', ')." }
 }
 foreach ($key in $experiments) {
     $valid = if ($key -eq 'exp_mvfg') { 'off','2','3','4' } else { 'off','on' }
@@ -257,9 +282,26 @@ if ($mine['advanced'] -ne 'none') {
         if ($pair -match '^\s*(?:LARP_)?([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$') { Set-Item ('env:LARP_' + $Matches[1].ToUpperInvariant()) $Matches[2]; Write-Host "advanced: LARP_$($Matches[1].ToUpperInvariant())=$($Matches[2])" }
     }
 }
-# The Experimental tab owns these four switches, even after importing an old preset.
+# Dedicated controls take precedence over duplicated Advanced switches.
 # Resolve overrides in this process only. The saved frame generator and wait budget stay intact.
 $selected = @()
+foreach ($var in 'WEATHER_FIX','AUDIO_OFFLOAD','APU_THREADS','DSP_THREADS','AUDIO_BUFFER_MS') {
+    Remove-Item -LiteralPath "Env:LARP_$var" -ErrorAction SilentlyContinue
+}
+if ($mine.weather_fix -eq 'on') { $env:LARP_WEATHER_FIX = '1' }
+if ($mine.exp_audio_offload -eq 'on') {
+    $env:LARP_AUDIO_OFFLOAD = '1'
+    $env:LARP_APU_THREADS = $mine.exp_apu_threads
+    $env:LARP_DSP_THREADS = $mine.exp_dsp_threads
+    $env:LARP_AUDIO_BUFFER_MS = $mine.exp_audio_buffer
+    $selected += "LARP_AUDIO_OFFLOAD=1 LARP_APU_THREADS=$env:LARP_APU_THREADS LARP_DSP_THREADS=$env:LARP_DSP_THREADS LARP_AUDIO_BUFFER_MS=$env:LARP_AUDIO_BUFFER_MS"
+}
+if ($env:LARP_AUDIO_DIAG -eq '1') {
+    # Diagnostics are info events. Some parent shells set RUST_LOG=warn.
+    # Honour an explicit Advanced LOG filter over the diagnostic default.
+    if (!$env:LARP_LOG) { $env:LARP_LOG = 'info' }
+    $selected += 'LARP_AUDIO_DIAG=1'
+}
 foreach ($key in $experiments) {
     $envName = 'LARP_' + $key.ToUpperInvariant()
     if ($mine[$key] -eq 'off') {
@@ -291,8 +333,20 @@ if (!$PrepareShaders -and $BenchRuns -eq 0) {
         if (!(Test-Path -LiteralPath $item)) { throw "Missing trainer file $item" }
     }
 }
+# The ray guard uses the selected runtime's built-in shader directory override.
+# Choose the runtime first so the guard alone still uses the stock executable.
+if ($mine.exp_ray_guard -eq 'on') {
+    if ($opt.shader_replace -eq 'off' -or $env:LARP_SHADER_REPLACE) {
+        throw 'Ray tracing input checks require stock shader replacements. Enable shader_replace and remove custom SHADER_REPLACE overrides, or turn the experiment off.'
+    }
+    $guardScript = Join-Path $here 'vice-city\ray-guard.ps1'
+    if (!(Test-Path -LiteralPath $guardScript -PathType Leaf)) { throw 'Missing vice-city\ray-guard.ps1. Reinstall the full Vice City UI package.' }
+    $env:LARP_SHADER_REPLACE = & $guardScript -InstallRoot $here
+    $selected += 'Ray guard #1150 (3 shaders)'
+}
 $experimentLog = if ($selected.Count) { $selected -join ' ' } else { 'all off' }
-Write-Host "Vice City UI 1.5.1 | Experimental: $experimentLog"
+$dredLog = if ($env:LARP_D3D12_DRED -and $env:LARP_D3D12_DRED.Trim() -notin '0','off','false','') { 'on' } else { 'off' }
+Write-Host "Vice City UI 1.5.3 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
 Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE | Vehicle layout: $($mine.vehicle_layout)"
 # A benchmark that starts by itself: the runs, one route or all, and fixed settings where asked for (they fix
 # the options for this run only; settings.ini stays as it is).
@@ -321,7 +375,7 @@ try {
         "windows:  $($os.Caption) $($os.Version) (build $($os.BuildNumber))"
         "console:  Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
         "options:  " + (($opt.Keys | Sort-Object | ForEach-Object { "$_=$($opt[$_])" }) -join ' ')
-        "Vice City UI 1.5.0 | $(Split-Path -Leaf $runtime) | Experimental: $experimentLog"
+        "Vice City UI 1.5.3 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
     )
     Set-Content -Path (Join-Path $logs 'system.log') -Value $sys -Encoding utf8
 } catch { }

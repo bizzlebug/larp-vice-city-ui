@@ -1,0 +1,7 @@
+attempt,GPU crash data,Ray checks,status,time_utc,seconds,frames,average_fps,low_1_fps,low_01_fps,least_fps,most_fps,median_ms,p99_ms,route
+on1,on,off,complete,2026-12-13 14:14:37,60.2,2725,45.27,23.06,12.58,9.61,1829.49,21.757,35.999,1
+off1,off,off,complete,2026-12-13 14:16:16,59.9,2837,47.34,25.57,17.72,13.18,133.18,20.619,34.283,1
+off2,off,off,GPU hang 0x887A0006 before timing,,,,,,,,,,,1
+on2,on,off,complete,2026-12-13 14:19:24,60.0,2694,44.91,23.27,16.57,15.54,103.51,21.923,36.135,1
+off3,off,off,complete,2026-12-13 14:21:03,60.1,2865,47.65,24.84,14.89,12.31,142.71,20.594,34.015,1
+guard-on,on,on,complete,2026-12-13 14:23:39,60.0,2689,44.80,22.96,15.16,13.27,230.67,21.956,36.353,1

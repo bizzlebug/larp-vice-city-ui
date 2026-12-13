@@ -1,0 +1,4 @@
+shader,stage,stock_bytes,stock_blake3_prefix,guarded_bytes,guarded_blake3_prefix
+3592426e3e9142d8,compute,50524,77291887149a7475,51716,9e0acda5d809d9e4
+6d7fe7745ab9c6d8,compute,64072,24c5985e80a2b783,66808,1a3ec53675072677
+b58eb3ca6ee46427,compute,46212,9315497d9329368d,47384,83f22eaaf216e238

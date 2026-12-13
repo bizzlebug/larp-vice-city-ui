@@ -1,12 +1,12 @@
-# Vice-City-UI-1.5.1-Trainer
+# Vice-City-UI-1.5.3-Trainer
 
-[Launcher source and screenshots](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.5.1-trainer) · [LARP AMD 4.7.3](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3)
+[Trainer source and screenshots](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.5.3-trainer) · [LARP AMD 4.7.3](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3)
 
 ## Install
 
 Close the game and launcher. Use the clean [AMD 4.7.3 Windows package](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3). If a previous theme is installed, restore it using its own installer before replacing anything. If a previous install left logs in `bin\vice-menu-input`, move the leftover folder to a backup location. Keep a copy of the previous setup.
 
-Extract the whole `vice-city` folder from **Vice-City-UI-1.5.1-Trainer.zip** next to `launcher.cmd`. Install this edition once, using PowerShell in that folder.
+Extract the whole `vice-city` folder from **Vice-City-UI-1.5.3-Trainer.zip** next to `launcher.cmd`. Install this edition once, using PowerShell in that folder.
 
 ~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\vice-city\theme.ps1 -Trainer
@@ -15,6 +15,24 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\vice-city\theme.ps1 -T
 - Open `vice-city\Trainer.cmd` for the trainer. Press **Insert** or **F4**, navigate with the arrow keys, select with Enter and go back with Backspace.
 - Open **launcher.cmd** for ordinary play. Both launchers use the same settings. Shader preparation and benchmarks use the standard runtimes.
 - The trainer loads native plugins from `bin\vice-menu-input` even with regular LARP mods disabled. Keep other plugins out of that folder.
+
+## Ray tracing input checks
+
+Under **Experimental → Rendering**, enable **Ray tracing input checks**, save and restart. This tests a proposed workaround for [#1150](https://github.com/iceboerg00/larp-amd/issues/1150). It skips rays with non-finite coordinates or a zero direction vector at 23 inline ray queries across three replacement shaders. It needs the stock AMD 4.7.3 shader set. The launcher checks those files and creates an isolated copy in the cache. A switch may trigger a pipeline reload. Turn it off and restart to return to the original shader folder.
+
+Keep **GPU crash data** on when collecting crash evidence. To measure its overhead, leave the ray checks off and run the same benchmark with crash data on and off. You can compare the selected modes in the system log. A successful drive cannot establish a fix for intermittent crashes.
+
+Thanks to [amarovndres](https://github.com/larpcity/larp/issues/5420#issuecomment-7657979145) for the validation idea and [Kovcsvok](https://github.com/iceboerg00/larp-amd/issues/1150#issuecomment-7673438772), dvdtiago and yebiwaka for crash reports and tests.
+
+[Benchmark results and limits](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.3/benchmarks/1150.md)
+
+## Audio and weather
+
+In **Experimental**, enable **Asynchronous audio processing**, save and restart. Try the defaults first (4 decoding threads, 2 reverb threads, 60 ms of buffered audio). Repeat a route with traffic and the radio on. Listen for static, missing sounds, changes to reverb and extra delay. A larger buffer can add latency. Switch it off and restart to go back to inline processing. **Turn all off** leaves your thread and buffer choices saved.
+
+For measurements, add `AUDIO_DIAG=1` under **Advanced switches** for both runs. This selects the companion even with offload disabled. Copy `logs\play.log` after closing the game each time. Compare five-second entries with similar call counts. These times measure work on the calling thread. Total CPU usage and audible quality need separate checks. Remove the diagnostic switch afterwards.
+
+In **Graphics**, enable **Dynamic weather fix**, save and restart. This exposes the AMD 4.7.3 weather and season hooks on supported game builds. It does not force an immediate weather change. Existing `WEATHER_FIX=1` in Advanced is recognised until you set the dedicated control. Weather is independent of the Experimental reset.
 
 ## Save Manager
 
@@ -32,18 +50,20 @@ Thanks to [GnarlySloth for the archive request](https://github.com/iceboerg00/la
 
 ## Vehicle spawner
 
-On foot in an open area, choose **Vehicle → Vehicle spawner**. The [327-model list](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.1-trainer/vice-city/vice-menu-input/vehicle-list.md) includes an optional performance boost for road cars. Placement checks nearby vehicles only. The spawner remembers your model during the session and attempts to prepare the keys and start the engine on entry. Tracker removal remains experimental and some presets can still trigger alerts.
+On foot in an open area, choose **Vehicle → Vehicle spawner**. The [327-model list](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.3-trainer/vice-city/vice-menu-input/vehicle-list.md) includes an optional performance boost for road cars. Placement checks nearby vehicles only. The spawner remembers your model during the session and attempts to prepare the keys and start the engine on entry. Tracker removal remains experimental and some presets can still trigger alerts.
 
 ## Experimental
 
 
 
-All four options start off. Save the settings and restart the game after each change. **Turn all off** resets these four controls together. The choices persist in `launcher.ini` until you turn them off.
+All six experiments default to off. Save the settings and restart the game after each change. **Turn all off** turns off all six experiments. The choices persist in `launcher.ini` until you turn them off.
 
-For a comparison, first try the same spot or benchmark route with all four off. Select just one change and repeat the route. Choose **mine** in Benchmark to test frame generation. The fixed benchmark disables frame generation. F9 shows performance in game. The next launch replaces `logs\launch.log` and `logs\system.log`, so save the logs after each run.
+For a comparison, first try the same spot or benchmark route with all six off. Select just one change and repeat the route. Choose **mine** in Benchmark to test frame generation. The fixed benchmark disables frame generation. F9 shows performance in game. The next launch replaces `logs\play.log` and `logs\system.log`, so save the logs after each run.
 
 | Option | What to check |
 | --- | --- |
+| [Ray tracing input checks](https://github.com/iceboerg00/larp-amd/issues/1150) | Test repeated entries into the world with GPU crash data on. Watch for device loss, missing reflections or broken lighting. |
+| [Asynchronous audio processing](https://github.com/iceboerg00/larp-amd/issues/1161) | Listen for crackling, latency or missing audio during a busy drive. |
 | [Night window flicker fix](https://github.com/iceboerg00/larp-amd/pull/1127) | Pan the camera across a skyline at night. Check whether a building's lit windows flicker or change colour. |
 | [Pipeline stutter reduction](https://github.com/iceboerg00/larp-amd/pull/1126) | Compare short freezes while driving. An eligible draw can be skipped for one frame. A saved numeric **Pipeline wait** is respected. Full becomes 8 ms for this run only. Set 8 ms manually for both runs if you want to isolate the change to indirect draws. |
 | [Even frame pacing](https://github.com/iceboerg00/larp-amd/pull/1103) | Use frame generation with DLSS, MVFG or FSR with the proxy off. Check smoothness during camera pans. XeSS and the FSR proxy control their own presentation. |
@@ -86,7 +106,7 @@ Pattern 2 sends Xbox X for headlights while driving. The default layout uses B. 
 - **Graphics → Camera effects** has independent **Speed vignette** and **Aim vignette** switches. Both default to On. Disabling either is experimental and may change exposure or trigger shader rebuilding.
 - The shader compilation thread selector offers **4** and **2** for systems where pipeline preparation stalls. Fewer threads may slow a full build.
 
-By default the launcher uses the stock executable. Enabling an experiment or Pattern 2, or disabling either vignette, selects `larp-vice.exe` for play, shader preparation and benchmarks. Clear conflicting advanced switches before comparing settings.
+By default the launcher uses the stock executable. The ray tracing input checks work with either runtime. Enabling another experiment or Pattern 2, or disabling either vignette, selects `larp-vice.exe` for play, shader preparation and benchmarks. Clear conflicting advanced switches before comparing settings.
 
 ## Restore before upgrading
 
@@ -100,20 +120,24 @@ The script verifies the installed launcher and backup before restoring the origi
 
 ## Build and verification
 
-Save Manager runs in the launcher. The runtime binaries are unchanged from 1.5.0. The packaged companion is built from [the standard runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.1-standard). Follow the [Windows build instructions](https://github.com/bizzlebug/larp-amd/blob/vice-ui-1.5.1-standard/tools/vice-city/README.md#build-and-install) in a neutral build directory. Use the exact source tag and the `vice-city` scripts from this UI release.
+Launcher 1.5.3 retains the 1.5.2 runtime binaries. The packaged companion is built from [the standard runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.3-standard). Follow the [Windows build instructions](https://github.com/bizzlebug/larp-amd/blob/vice-ui-1.5.3-standard/tools/vice-city/README.md#build-and-install) in a neutral build directory. Build the three optional shaders using the same instructions. Put the generated `ray-guard` folder beside `ray-guard.ps1` in the launcher source from this release.
 
-The optional build uses [separate trainer runtime sources](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.1-trainer). Repeat the standard Rust build in a separate checkout with both version variables set to `amd-4.7.3-vice-1.5.0-trainer`. Put its `larp.exe` in `vice-city` as `larp-trainer-menu.exe`. Build [ViceHook and ViceMenu](https://github.com/bizzlebug/vicehook/tree/42c932e1a348b3160be97f69099fa740a7ac1b30) with MSVC and CMake in Release mode. Place `ViceHook.dll` and `ViceMenu.asi` beside the [notices](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.1-trainer/vice-city/vice-menu-input/NOTICE.md) in `vice-city/vice-menu-input`. Keep the standard `larp-vice.exe` in `vice-city`.
+Build the second executable from the [separate trainer runtime sources](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.3-trainer). Repeat the standard Rust build in a separate checkout with both version variables set to `amd-4.7.3-vice-1.5.2-trainer`. Put its `larp.exe` in `vice-city` as `larp-trainer-menu.exe`. Build [ViceHook and ViceMenu](https://github.com/bizzlebug/vicehook/tree/42c932e1a348b3160be97f69099fa740a7ac1b30) with MSVC and CMake in Release mode. Place `ViceHook.dll` and `ViceMenu.asi` beside the [notices](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.3-trainer/vice-city/vice-menu-input/NOTICE.md) in `vice-city/vice-menu-input`. Keep the standard `larp-vice.exe` in `vice-city`.
 
 From the launcher source checkout, run this offline install, Save Manager and restore test with the release ZIP and a clean, unpacked 4.7.3 installation.
 
 ~~~powershell
-python tests/test_release.py Vice-City-UI-1.5.1-Trainer.zip C:\LARP\stock473
+python tests/test_release.py Vice-City-UI-1.5.3-Trainer.zip C:\LARP\stock473
 ~~~
 
 The tests use temporary folders. In-game performance, image quality and hardware compatibility still need community testing.
 
 ## Credits
 
+Thanks to [gussXX for the audio patch and investigation](https://github.com/iceboerg00/larp-amd/issues/1161), [HolyRoses for the unity-rate conversion work](https://github.com/larpcity/larp/pull/2903), and the upstream contributors credited there, including Androtim/MiniXS, ReTerryDavis/ReVIctory #37, DropItLikeItsHot and LarpCity. This opt-in adaptation includes APU and DSP workers, buffered PCM and non-blocking refill. It keeps the AMD 4.7.3 XMA decoder. Parallel XMA decoding and frame carry from the attachment are excluded.
+
+The weather control uses [sov87’s fix](https://github.com/sov87/larp-weather-fix) as ported by LARP AMD. See [#1095](https://github.com/iceboerg00/larp-amd/issues/1095).
+
 The Experimental tab integrates work from TheDragonClaw-dev ([#1127](https://github.com/iceboerg00/larp-amd/pull/1127), [#1126](https://github.com/iceboerg00/larp-amd/pull/1126)) and neonfile ([#1103](https://github.com/iceboerg00/larp-amd/pull/1103), [#1102](https://github.com/iceboerg00/larp-amd/pull/1102)). You can try each experiment independently.
 
-Based on [LARP AMD](https://github.com/iceboerg00/larp-amd). Launcher code under [GPLv3](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.1-trainer/LICENSE.txt). Sunset generated with OpenAI. GTA VI logo and trademarks belong to their respective owners. Unofficial fan project.
+Based on [LARP AMD](https://github.com/iceboerg00/larp-amd). Launcher code under [GPLv3](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.5.3-trainer/LICENSE.txt). Sunset generated with OpenAI. GTA VI logo and trademarks belong to their respective owners. Unofficial fan project.
