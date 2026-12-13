@@ -124,6 +124,8 @@ if ($opt['shader_replace'] -notin 'on', 'off') {
 # launcher.ini: the console on its first line, then the launcher's own `key = value` lines.
 $mine = @{ vehicle_layout = 'default'; hdr = 'off'; hdr_paper_white = 'default'; speed_vignette = 'on'; aim_vignette = 'on'; perf_overlay = 'off'; defer_lists = 'on'; list_priority = 'above'; unpack_threads = 'default'; advanced = 'none'; cache_dir = 'default' }
 $experiments = 'exp_window_cull_order','exp_indirect_draw_budget','exp_frame_pacing','exp_mvfg'
+$mine.exp_menu_pointer = 'off'
+$mine.exp_native_settings = 'off'
 $mine.exp_audio_offload = 'off'
 $mine.exp_ray_guard = 'off'
 $mine.exp_apu_threads = '4'
@@ -147,6 +149,8 @@ if ($null -eq $mine.weather_fix) {
 }
 $choices = @{
     weather_fix = 'off','on'
+    exp_menu_pointer = 'off','on'
+    exp_native_settings = 'off','on'
     exp_audio_offload = 'off','on'
     exp_ray_guard = 'off','on'
     exp_apu_threads = '1','2','4','6','8'
@@ -266,7 +270,9 @@ if ($opt['byte_views'] -eq 'off') { $env:LARP_BYTE_VIEWS = '0' }
 # No replacement shaders: an empty folder of them (LARP_SHADER_REPLACE names a folder; '0' was read as one and larp quit).
 if ($opt['shader_replace'] -eq 'off') { $none = Join-Path $bin 'shader-replace-none'; New-Item -ItemType Directory -Force $none | Out-Null; $env:LARP_SHADER_REPLACE = $none }
 
-$runtime = Join-Path $bin 'larp.exe'
+# The companion supplies menu keys, layout handling and native PlayStation prompt tracking.
+$runtime = Join-Path $bin 'larp-vice.exe'
+if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Reinstall the full Vice City UI 1.5.4 package.' }
 if ($mine['hdr'] -eq 'on') { $env:LARP_HDR = '1'; if ($mine['hdr_paper_white'] -ne 'default') { $env:LARP_HDR_PAPER_WHITE = $mine['hdr_paper_white'] } }
 if ($mine.vehicle_layout -eq 'pattern2') { $env:LARP_VEHICLE_LAYOUT = '2' }
 if ($mine.speed_vignette -eq 'off') { $env:LARP_SPEED_VIGNETTE = '0' }
@@ -323,10 +329,11 @@ if ($useMvfg) {
         Remove-Item -LiteralPath "Env:LARP_$other" -ErrorAction SilentlyContinue
     }
 }
-if ($selected.Count -or $env:LARP_VEHICLE_LAYOUT -eq '2' -or $env:LARP_SPEED_VIGNETTE -eq '0' -or $env:LARP_AIM_VIGNETTE -eq '0') {
-    $runtime = Join-Path $bin 'larp-vice.exe'
-    if (-not (Test-Path -LiteralPath $runtime)) { throw 'Experiments, Pattern 2 and camera effects need bin\larp-vice.exe. Reinstall the full Vice City UI package.' }
-}
+# These switches are independent. Reset them explicitly even with Advanced overrides.
+$env:LARP_MENU_POINTER = if ($mine.exp_menu_pointer -eq 'on') { '1' } else { '0' }
+$env:LARP_NATIVE_SETTINGS = if ($mine.exp_native_settings -eq 'on') { '1' } else { '0' }
+if ($env:LARP_MENU_POINTER -eq '1') { $selected += 'Mouse menu controls #1189' }
+if ($env:LARP_NATIVE_SETTINGS -eq '1') { $selected += 'Native game settings #1189' }
 if (!$PrepareShaders -and $BenchRuns -eq 0) {
     $runtime=Join-Path $bin "larp-trainer-menu.exe"
     foreach ($item in $runtime, "$bin\vice-menu-input\ViceHook.dll", "$bin\vice-menu-input\ViceMenu.asi") {
@@ -334,7 +341,6 @@ if (!$PrepareShaders -and $BenchRuns -eq 0) {
     }
 }
 # The ray guard uses the selected runtime's built-in shader directory override.
-# Choose the runtime first so the guard alone still uses the stock executable.
 if ($mine.exp_ray_guard -eq 'on') {
     if ($opt.shader_replace -eq 'off' -or $env:LARP_SHADER_REPLACE) {
         throw 'Ray tracing input checks require stock shader replacements. Enable shader_replace and remove custom SHADER_REPLACE overrides, or turn the experiment off.'
@@ -346,7 +352,7 @@ if ($mine.exp_ray_guard -eq 'on') {
 }
 $experimentLog = if ($selected.Count) { $selected -join ' ' } else { 'all off' }
 $dredLog = if ($env:LARP_D3D12_DRED -and $env:LARP_D3D12_DRED.Trim() -notin '0','off','false','') { 'on' } else { 'off' }
-Write-Host "Vice City UI 1.5.3 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+Write-Host "Vice City UI 1.5.4 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
 Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE | Vehicle layout: $($mine.vehicle_layout)"
 # A benchmark that starts by itself: the runs, one route or all, and fixed settings where asked for (they fix
 # the options for this run only; settings.ini stays as it is).
@@ -375,7 +381,7 @@ try {
         "windows:  $($os.Caption) $($os.Version) (build $($os.BuildNumber))"
         "console:  Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
         "options:  " + (($opt.Keys | Sort-Object | ForEach-Object { "$_=$($opt[$_])" }) -join ' ')
-        "Vice City UI 1.5.3 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+        "Vice City UI 1.5.4 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
     )
     Set-Content -Path (Join-Path $logs 'system.log') -Value $sys -Encoding utf8
 } catch { }
