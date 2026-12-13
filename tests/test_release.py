@@ -54,6 +54,9 @@ def check_routes(root, trainer):
     runtime = Split-Path -Leaf $runtime
     pointer = $env:LARP_MENU_POINTER
     native = $env:LARP_NATIVE_SETTINGS
+    speaker = $env:LARP_DS_SPEAKER
+    radio = $env:LARP_DS_POLICE_RADIO
+    gain = $env:LARP_DS_SPEAKER_GAIN_DB
     layout = $env:LARP_VEHICLE_LAYOUT
     speed = $env:LARP_SPEED_VIGNETTE
     aim = $env:LARP_AIM_VIGNETTE
@@ -64,7 +67,7 @@ def check_routes(root, trainer):
         runtime = "larp-vice.exe"
         if trainer:
             runtime = "larp-trainer-menu.exe"
-        expected = dict(runtime=runtime, pointer="0", native="0", layout=layout, speed=speed, aim=aim)
+        expected = dict(runtime=runtime, pointer="0", native="0", speaker="0", radio="0", gain="0", layout=layout, speed=speed, aim=aim)
         actual = json.loads(powershell(root, probe).splitlines()[-1])
         check(actual == expected, f"{script.name} expected {expected}, got {actual}")
 
@@ -104,6 +107,16 @@ def check_routes(root, trainer):
             check(result["runtime"] == expected, f"Unexpected runtime for {mode}")
             check((result["pointer"], result["native"]) == (str(int(pointer)), str(int(native))),
                   f"Unexpected menu switches for {mode}")
+    for enabled, radio, gain in [("on", "on", "0"), ("on", "off", "6"), ("off", "on", "-12"), ("on", "on", "12")]:
+        state.write_text(f"x\nexp_ds_speaker = {enabled}\nexp_ds_police_radio = {radio}\n"
+                         f"exp_ds_speaker_db = {gain}\n", encoding="ascii")
+        for mode in [(), ("-PrepareShaders",), ("-BenchRuns", "1")]:
+            result = json.loads(powershell(root, probe, *mode).splitlines()[-1])
+            expected = "larp-trainer-menu.exe" if trainer and not mode else "larp-vice.exe"
+            check(result["runtime"] == expected, f"Wrong speaker runtime for {mode}")
+            check(result["speaker"] == str(int(enabled == "on")), "Wrong speaker setting")
+            check(result["radio"] == str(int(enabled == radio == "on")), "Radio ignored speaker state")
+            check(result["gain"] == gain, "Wrong speaker gain")
     probe.unlink()
 
 

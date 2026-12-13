@@ -126,6 +126,9 @@ $mine = @{ vehicle_layout = 'default'; hdr = 'off'; hdr_paper_white = 'default';
 $experiments = 'exp_window_cull_order','exp_indirect_draw_budget','exp_frame_pacing','exp_mvfg'
 $mine.exp_menu_pointer = 'off'
 $mine.exp_native_settings = 'off'
+$mine.exp_ds_speaker = 'off'
+$mine.exp_ds_police_radio = 'off'
+$mine.exp_ds_speaker_db = '0'
 $mine.exp_audio_offload = 'off'
 $mine.exp_ray_guard = 'off'
 $mine.exp_apu_threads = '4'
@@ -151,6 +154,9 @@ $choices = @{
     weather_fix = 'off','on'
     exp_menu_pointer = 'off','on'
     exp_native_settings = 'off','on'
+    exp_ds_speaker = 'off','on'
+    exp_ds_police_radio = 'off','on'
+    exp_ds_speaker_db = '-12','0','6','12'
     exp_audio_offload = 'off','on'
     exp_ray_guard = 'off','on'
     exp_apu_threads = '1','2','4','6','8'
@@ -272,7 +278,7 @@ if ($opt['shader_replace'] -eq 'off') { $none = Join-Path $bin 'shader-replace-n
 
 # The companion supplies menu keys, layout handling and native PlayStation prompt tracking.
 $runtime = Join-Path $bin 'larp-vice.exe'
-if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Reinstall the full Vice City UI 1.5.4 package.' }
+if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Reinstall the full Vice City UI 1.5.5 package.' }
 if ($mine['hdr'] -eq 'on') { $env:LARP_HDR = '1'; if ($mine['hdr_paper_white'] -ne 'default') { $env:LARP_HDR_PAPER_WHITE = $mine['hdr_paper_white'] } }
 if ($mine.vehicle_layout -eq 'pattern2') { $env:LARP_VEHICLE_LAYOUT = '2' }
 if ($mine.speed_vignette -eq 'off') { $env:LARP_SPEED_VIGNETTE = '0' }
@@ -334,6 +340,13 @@ $env:LARP_MENU_POINTER = if ($mine.exp_menu_pointer -eq 'on') { '1' } else { '0'
 $env:LARP_NATIVE_SETTINGS = if ($mine.exp_native_settings -eq 'on') { '1' } else { '0' }
 if ($env:LARP_MENU_POINTER -eq '1') { $selected += 'Mouse menu controls #1189' }
 if ($env:LARP_NATIVE_SETTINGS -eq '1') { $selected += 'Native game settings #1189' }
+# Speaker settings are independent of audio offload and never force haptics on.
+$env:LARP_DS_SPEAKER = if ($mine.exp_ds_speaker -eq 'on') { '1' } else { '0' }
+$env:LARP_DS_POLICE_RADIO = if ($mine.exp_ds_speaker -eq 'on' -and $mine.exp_ds_police_radio -eq 'on') { '1' } else { '0' }
+$env:LARP_DS_SPEAKER_GAIN_DB = $mine.exp_ds_speaker_db
+if ($env:LARP_DS_SPEAKER -eq '1') {
+    $selected += "DualSense speaker #1174 ($env:LARP_DS_SPEAKER_GAIN_DB dB, police radio $($mine.exp_ds_police_radio))"
+}
 # The ray guard uses the selected runtime's built-in shader directory override.
 if ($mine.exp_ray_guard -eq 'on') {
     if ($opt.shader_replace -eq 'off' -or $env:LARP_SHADER_REPLACE) {
@@ -346,7 +359,7 @@ if ($mine.exp_ray_guard -eq 'on') {
 }
 $experimentLog = if ($selected.Count) { $selected -join ' ' } else { 'all off' }
 $dredLog = if ($env:LARP_D3D12_DRED -and $env:LARP_D3D12_DRED.Trim() -notin '0','off','false','') { 'on' } else { 'off' }
-Write-Host "Vice City UI 1.5.4 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+Write-Host "Vice City UI 1.5.5 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
 Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE | Vehicle layout: $($mine.vehicle_layout)"
 # A benchmark that starts by itself: the runs, one route or all, and fixed settings where asked for (they fix
 # the options for this run only; settings.ini stays as it is).
@@ -375,7 +388,7 @@ try {
         "windows:  $($os.Caption) $($os.Version) (build $($os.BuildNumber))"
         "console:  Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
         "options:  " + (($opt.Keys | Sort-Object | ForEach-Object { "$_=$($opt[$_])" }) -join ' ')
-        "Vice City UI 1.5.4 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+        "Vice City UI 1.5.5 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
     )
     Set-Content -Path (Join-Path $logs 'system.log') -Value $sys -Encoding utf8
 } catch { }

@@ -1,8 +1,8 @@
-# Vice City UI 1.5.4 · Optional story trainer for AMD 4.7.3
+# Vice City UI 1.5.5 · Optional story trainer for AMD 4.7.3
 
-**[Download the trainer edition](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.4-trainer/Vice-City-UI-1.5.4-Trainer.zip)** · [Standard launcher](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.4) · [Save Manager](#save-manager) · [Release notes and checksum](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.4-trainer)
+**[Download the trainer edition](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.5-trainer/Vice-City-UI-1.5.5-Trainer.zip)** · [Standard launcher](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.5) · [Save Manager](#save-manager) · [Release notes and checksum](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.5-trainer)
 
-![Separate Play with trainer launcher](Trainer154.png)
+![Separate Play with trainer launcher](Trainer155.png)
 
 For offline story mode only. This edition includes both launch modes. Back up your saves before experimenting. No game files are included.
 
@@ -10,7 +10,7 @@ For offline story mode only. This edition includes both launch modes. Back up yo
 
 Close the game and launcher. Use the clean [AMD 4.7.3 Windows package](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3). If a previous theme is installed, restore it using its own installer before replacing anything. If a previous install left logs in `bin\vice-menu-input`, move the leftover folder to a backup location. Keep a copy of the previous setup.
 
-Extract the whole `vice-city` folder from **Vice-City-UI-1.5.4-Trainer.zip** next to `launcher.cmd`. Install this edition once, using PowerShell in that folder.
+Extract the whole `vice-city` folder from **Vice-City-UI-1.5.5-Trainer.zip** next to `launcher.cmd`. Install this edition once, using PowerShell in that folder.
 
 ~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\vice-city\theme.ps1 -Trainer
@@ -20,9 +20,27 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\vice-city\theme.ps1 -T
 - Open **launcher.cmd** for ordinary play. Both launchers use the same settings. Shader preparation and benchmarks use the standard companion.
 - The trainer loads native plugins from `bin\vice-menu-input` even with regular LARP mods disabled. Keep other plugins out of that folder.
 
+## DualSense feedback
+
+Using the keyboard or mouse stops controller vibration, adaptive trigger effects and speaker playback. Press a controller button, pull a trigger or deliberately move a stick to bring feedback back. This works even with fixed button prompts. Small amounts of stick drift should leave feedback off.
+
+### Try the speaker over USB
+
+1. Connect one DualSense over USB before launch. Leave its headphone jack empty and keep haptics enabled.
+2. In **Experimental → DualSense**, turn on **DualSense speaker**. Start at **0 dB**. **Police radio on controller** is a separate option that requires the speaker. Both switches default to off.
+3. Save and restart. With the game in focus, use the controller to preview ringtones in the in-game phone settings. Try the mouse, then use the pad again. Switching windows pauses feedback and new phone sounds return to the main audio device.
+
+**If audio is quiet, broken or missing**, try closing SignalRGB before launch. Its Sony DualSense plugin can overwrite the speaker volume and output routing when it updates the lights. To keep other lights running, try disabling just the controller in SignalRGB. Check for other controller utilities before increasing gain. Boosting loud sounds can introduce distortion.
+
+In the standard build, we heard clear ringtones at 0 dB with SignalRGB closed, including after switching back from the mouse. We have not verified calls, alerts, the keypad, police radio, GPS or mini-game audio. Only sounds the game sends to the pad can play there. The speaker option targets wired USB. Native Bluetooth playback is unsupported and USB wireless adapters remain untested.
+
+![Experimental tab showing the wired DualSense speaker, volume and police radio controls](Experimental155.png)
+
+Thanks to [Harmer2 for the request and testing leads](https://github.com/iceboerg00/larp-amd/issues/1174#issuecomment-7676764597). This adapts [a-elkaim’s speaker work](https://github.com/larpcity/larp/pull/3116) at `8e3c7ba`, with USB audio fields identified by cparedes and qweeren. The USB speaker settings draw on [up2urheadlights and DS5Dongle](https://github.com/awalol/DS5Dongle/pull/263), [the speaker output correction](https://github.com/awalol/DS5Dongle/commit/77d378effcda11abee87f9be1ac31d6518e87560) and [DS5_Bridge](https://github.com/SundayMoments/DS5_Bridge/commit/98ce02c1d560ace247d25fa3bdf2de28e563405b). This port selects the speaker when the pad becomes active and repeats the selection once after USB audio starts. It releases the speaker on keyboard or mouse input and on exit.
+
 ## PC controls and menus
 
-This release adapts [DanOSG’s menu and input work](https://github.com/iceboerg00/larp-amd/pull/1189), including Nicolas Ferreira’s menu pointer and [Triston1228’s native Settings work](https://github.com/larpcity/larp/pull/4099). Standard Play, shader preparation and benchmarks use the 1.5.4 companion, leaving the original executable intact. Click a numbered reference in the launcher to open its GitHub discussion.
+This release adapts [DanOSG’s menu and input work](https://github.com/iceboerg00/larp-amd/pull/1189), including Nicolas Ferreira’s menu pointer and [Triston1228’s native Settings work](https://github.com/larpcity/larp/pull/4099). Standard Play, shader preparation and benchmarks use the 1.5.5 companion, leaving the original executable intact. Click a numbered reference in the launcher to open its GitHub discussion.
 
 - **Controls → Driving camera recenter → After 1.5 s** lets you look around with the mouse. Once movement stops, the game takes over centring the camera. **Free look** disables this. **Game default** follows the regular camera.
 - Use Esc to go back in menus, Q/E to change tabs and Enter to select. Rebind the three menu shortcuts in Controls. On AZERTY, the movement keys follow their physical positions.
@@ -31,9 +49,7 @@ This release adapts [DanOSG’s menu and input work](https://github.com/iceboerg
 - Save and restart when changing either experiment. Both default to off. Disable them independently to diagnose an issue.
 - For [#1191](https://github.com/iceboerg00/larp-amd/issues/1191) use automatic prompts. Test a DualSense connected before launch, a bound keyboard key, then a controller button again. Try the same steps after connecting the controller at the account picker. Fixed icon choices stay fixed.
 
-![Experimental tab with the two optional game menu controls enabled](Experimental154.png)
-
-![Driving camera recenter set to After 1.5 s](Controls154.png)
+![Driving camera recenter set to After 1.5 s](Controls155.png)
 
 ## Ray tracing input checks
 
@@ -75,12 +91,13 @@ On foot in an open area, choose **Vehicle → Vehicle spawner**. The [327-model 
 
 ![Audio processing and its thread and buffer settings](Audio473.png)
 
-All eight experiments default to off. Save the settings and restart the game after each change. **Turn all off** turns off all eight experiments. The choices persist in `launcher.ini` until you turn them off.
+All nine experiments default to off. Save the settings and restart the game after each change. **Turn all off** turns off all nine experiments. The choices persist in `launcher.ini` until you turn them off.
 
-For a comparison, first try the same spot or benchmark route with all eight off. Select just one change and repeat the route. Choose **mine** in Benchmark to test frame generation. The fixed benchmark disables frame generation. F9 shows performance in game. The next launch replaces `logs\play.log` and `logs\system.log`, so save the logs after each run.
+For a comparison, first try the same spot or benchmark route with all nine off. Select just one change and repeat the route. Choose **mine** in Benchmark to test frame generation. The fixed benchmark disables frame generation. F9 shows performance in game. The next launch replaces `logs\play.log` and `logs\system.log`, so save the logs after each run.
 
 | Option | What to check |
 | --- | --- |
+| [DualSense speaker](https://github.com/iceboerg00/larp-amd/issues/1174) | Preview a phone ringtone over USB, switch to the mouse and then try the controller again. |
 | [Mouse menu controls](https://github.com/iceboerg00/larp-amd/pull/1189) | Hover, wheel and select on the pause menu. Verify the camera responds after leaving. |
 | [Native game settings](https://github.com/iceboerg00/larp-amd/pull/1189) | Verify key changes, graphics settings and saved preferences after restarting. |
 | [Ray tracing input checks](https://github.com/iceboerg00/larp-amd/issues/1150) | Test repeated entries into the world with GPU crash data on. Watch for device loss, missing reflections or broken lighting. |
@@ -141,14 +158,14 @@ The script verifies the installed launcher and backup before restoring the origi
 
 ## Build and verification
 
-The packaged companion is built from [the standard runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.4-standard). Follow the [Windows build instructions](https://github.com/bizzlebug/larp-amd/blob/vice-ui-1.5.4-standard/tools/vice-city/README.md#build-and-install) in a neutral build directory. Build the three optional shaders using the same instructions. Put the generated `ray-guard` folder beside `ray-guard.ps1` in the launcher source from this release.
+The packaged companion is built from [the standard runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.5-standard). Follow the [Windows build instructions](https://github.com/bizzlebug/larp-amd/blob/vice-ui-1.5.5-standard/tools/vice-city/README.md#build-and-install) in a neutral build directory. Build the three optional shaders using the same instructions. Put the generated `ray-guard` folder beside `ray-guard.ps1` in the launcher source from this release.
 
-The optional build uses [separate trainer runtime sources](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.4-trainer). Repeat the standard Rust build in a separate checkout with both version variables set to `amd-4.7.3-vice-1.5.4-trainer`. Put its `larp.exe` in `vice-city` as `larp-trainer-menu.exe`. Build [ViceHook and ViceMenu](https://github.com/bizzlebug/vicehook/tree/42c932e1a348b3160be97f69099fa740a7ac1b30) with MSVC and CMake in Release mode. Place `ViceHook.dll` and `ViceMenu.asi` beside the [notices](vice-city/vice-menu-input/NOTICE.md) in `vice-city/vice-menu-input`. Keep the standard `larp-vice.exe` in `vice-city`.
+The optional build uses [separate trainer runtime sources](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.5-trainer). Repeat the standard Rust build in a separate checkout with both version variables set to `amd-4.7.3-vice-1.5.5-trainer`. Put its `larp.exe` in `vice-city` as `larp-trainer-menu.exe`. Build [ViceHook and ViceMenu](https://github.com/bizzlebug/vicehook/tree/42c932e1a348b3160be97f69099fa740a7ac1b30) with MSVC and CMake in Release mode. Place `ViceHook.dll` and `ViceMenu.asi` beside the [notices](vice-city/vice-menu-input/NOTICE.md) in `vice-city/vice-menu-input`. Keep the standard `larp-vice.exe` in `vice-city`.
 
 For an offline installation and restore check, run the following command with the release ZIP and a clean, unpacked 4.7.3 installation.
 
 ~~~powershell
-python tests/test_release.py Vice-City-UI-1.5.4-Trainer.zip C:\LARP\stock473
+python tests/test_release.py Vice-City-UI-1.5.5-Trainer.zip C:\LARP\stock473
 ~~~
 
 We tested the standard build in game on Windows with a DualSense and a copied profile. The menu shortcuts worked, the cursor stayed visible and the Controller row updated immediately after rebinding. The LARP Display options appeared. Switching from DualSense to keyboard and back kept the last device's icons. While driving, the camera returned after the mouse was idle.
