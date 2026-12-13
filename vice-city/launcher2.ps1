@@ -190,6 +190,18 @@ $expTab = [pscustomobject]@{
             )
         }
         [pscustomobject]@{
+            name='DualSense'; rows=@(
+                (Camera-Option 'exp_ds_speaker' 'DualSense speaker' 'Try phone tones on the controller over USB. Keep haptics on and press a controller button to activate. Keyboard or mouse use pauses speaker audio and vibration.' 'off')
+                [pscustomobject]@{
+                    src='launcher'; k='exp_ds_speaker_db'; l='Controller speaker volume'
+                    a='Start at 0 dB. If audio is faint or breaks up, disable the DualSense in SignalRGB before increasing the volume. Boosting loud sounds can distort them.'
+                    c=@('-12','0','6','12'); dflt='0'; restart=$true
+                    names=[pscustomobject]@{ '-12'='-12 dB'; '0'='0 dB'; '6'='+6 dB'; '12'='+12 dB' }
+                }
+                (Camera-Option 'exp_ds_police_radio' 'Police radio on controller' 'Send police radio audio to the DualSense speaker while the controller is active.' 'off')
+            )
+        }
+        [pscustomobject]@{
             name='Audio'; rows=@(
                 (Camera-Option 'exp_audio_offload' 'Asynchronous audio processing' 'Try this for crackling during traffic or radio playback. Moves decoding and reverb to worker threads. Turn on to adjust the defaults.' 'off')
                 [pscustomobject]@{
@@ -232,14 +244,14 @@ $expTab = [pscustomobject]@{
 }
 # Only master controls count as experiments. Keep the tuning values on reset.
 $expPRs = @{
-    exp_menu_pointer=1189; exp_native_settings=1189; exp_audio_offload=1161; exp_ray_guard=1150
+    exp_menu_pointer=1189; exp_native_settings=1189; exp_ds_speaker=1174; exp_audio_offload=1161; exp_ray_guard=1150
     exp_window_cull_order=1127; exp_indirect_draw_budget=1126; exp_frame_pacing=1103; exp_mvfg=1102
 }
 $expRows = @($expTab.sections | ForEach-Object { $_.rows } | Where-Object { $expPRs.ContainsKey($_.k) })
 $topicIds = $expPRs.Clone()
 $topicIds.prompts = 1191
-foreach ($row in $expRows) {
-    if (!$row.names) { $row | Add-Member -NotePropertyName names -NotePropertyValue ([pscustomobject]@{off='Off';on='On'}) }
+foreach ($row in $expTab.sections.rows) {
+    if (!$row.names -and $row.c -contains 'on' -and $row.c -contains 'off') { $row | Add-Member -NotePropertyName names -NotePropertyValue ([pscustomobject]@{off='Off';on='On'}) }
 }
 $data.tabs = @($data.tabs) + @($expTab)
 $graphicsTab = $data.tabs | Where-Object name -eq 'Graphics'
@@ -601,6 +613,9 @@ function Value-Text([string]$id, [string]$v) { if ($id -eq 'state:console') { if
 function Real([string]$id) { $r = $rowsById[$id]; $v = $values[$id]; if ($v -eq 'default' -and $r -and $own.ContainsKey($r.k)) { [string]$own[$r.k] } else { $v } }
 # an option that does nothing as the others stand, and why
 function Idle-Why($r) {
+    if ($r.k -in 'exp_ds_speaker_db','exp_ds_police_radio' -and $values['launcher:exp_ds_speaker'] -ne 'on') {
+        return 'Enable DualSense speaker in Experimental to use this setting.'
+    }
     if ($r.k -in 'exp_apu_threads','exp_dsp_threads','exp_audio_buffer' -and $values['launcher:exp_audio_offload'] -ne 'on') {
         return 'Enable Asynchronous audio processing in Experimental to use this setting.'
     }
@@ -763,7 +778,7 @@ function Keys-Of([string]$v) { @($v -split ',' | ForEach-Object { $_.Trim().ToUp
           <Button x:Name="CapClose" Style="{StaticResource Cap}" Content="&#x2715;" ToolTip="Close"/>
         </StackPanel>
         <Image x:Name="LogoSmall" Source="{StaticResource Mark}" Width="16" Height="16" Margin="12,0,0,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-        <TextBlock Text="LARP AMD   /   Vice City UI 1.5.4" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+        <TextBlock Text="LARP AMD   /   Vice City UI 1.5.5" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
       </DockPanel>
     </Border>
     <Grid Grid.Row="1">
@@ -989,7 +1004,7 @@ function Name-Block([string]$text, [string]$q) {
 function Tag-Block([string]$s, $color = $muted) { $b = Text $s 12 $color; $b.Margin = '10,1,0,0'; $b }
 function New-TopicLink([int]$number) {
     # Only use known project topics. Never navigate to an address from an INI or search.
-    if ($number -in 1161,1150,1191) { $kind = 'issues' }
+    if ($number -in 1161,1150,1174,1191) { $kind = 'issues' }
     elseif ($number -in 1189,1127,1126,1103,1102) { $kind = 'pull' }
     else { throw "Unknown GitHub topic $number" }
     $link = New-Object Windows.Documents.Hyperlink
@@ -1112,6 +1127,7 @@ function New-Row($r, [string]$q = '', $section = $null) {
         }
     }
     if ($why) {
+        if ($r.k -in 'exp_ds_speaker_db','exp_ds_police_radio') { $right.IsEnabled = $false }
         $head.Opacity = 0.45; if ($about) { $about.Opacity = 0.45 }; $right.Opacity = 0.45
         $w = Text $why 13 $ink; $w.MaxWidth = 600; $w.HorizontalAlignment = 'Left'; $w.Margin = '0,2,0,0'; [void]$left.Children.Add($w)
     }
@@ -1275,6 +1291,7 @@ function Show-Play {
             if ($row -ne $testing[0]) { [void]$badge.Inlines.Add($dot) }
             if ($row.k -eq 'exp_menu_pointer') { [void]$badge.Inlines.Add('Mouse menus ') }
             if ($row.k -eq 'exp_native_settings') { [void]$badge.Inlines.Add('Native settings ') }
+            if ($row.k -eq 'exp_ds_speaker') { [void]$badge.Inlines.Add('DualSense speaker ') }
             [void]$badge.Inlines.Add((New-TopicLink $expPRs[$row.k]))
         }
         $badge.Margin = '0,5,0,0'
@@ -1758,6 +1775,7 @@ function Show-Experiments {
     }
     $reset = Btn 'Turn all off' $null {
         foreach ($row in $expRows) { $values[(Row-Id $row)] = 'off' }
+        $values['launcher:exp_ds_police_radio'] = 'off'
         Update-Status
         Render $true
     }
@@ -1773,15 +1791,16 @@ function Show-Experiments {
     [void]$included.Inlines.Add((New-TopicLink 1189))
     [void]$included.Inlines.Add(' and automatic PlayStation prompts ')
     [void]$included.Inlines.Add((New-TopicLink 1191))
-    [void]$included.Inlines.Add(' with Prompts set to Auto.')
+    [void]$included.Inlines.Add(' with Prompts set to Auto. Vibration follows the last input even with fixed prompts.')
     [void]$guide.Children.Add($included)
     $panel = Frame-Row $guide $reset '18,14'
     $panel.Background = Brush '#302039'; $panel.BorderBrush = Brush '#5D3357'
     $panel.BorderThickness = '1'; $panel.CornerRadius = '8'
     [void]$ui.Content.Children.Add($panel)
     $visible = foreach ($section in $expTab.sections) {
-        if ($section.name -eq 'Audio' -and $values['launcher:exp_audio_offload'] -ne 'on') {
-            [pscustomobject]@{ name='Audio'; rows=@($section.rows[0]) }
+        if (($section.name -eq 'Audio' -and $values['launcher:exp_audio_offload'] -ne 'on') -or
+            ($section.name -eq 'DualSense' -and $values['launcher:exp_ds_speaker'] -ne 'on')) {
+            [pscustomobject]@{ name=$section.name; rows=@($section.rows[0]) }
         } else { $section }
     }
     Show-Rows $visible
