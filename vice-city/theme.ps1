@@ -5,7 +5,7 @@ $bin = Join-Path (Split-Path $PSScriptRoot) 'bin'
 $file = Join-Path $bin 'launcher2.ps1'
 $backup = "$file.vice-original"
 $stock = '232926F35738317830AB36B0E3FB1CA8060C4D22FFE37FFCBA76F687DACFC640'
-$current = (Get-FileHash $file).Hash
+$current = (Get-FileHash -LiteralPath $file).Hash
 $helpers = 'vice-city.ico','vice-launch.ps1','larp-vice.exe','save-manager.ps1','save-manager-ui.ps1'
 $marker = "$backup.trainer"
 $pluginDir = Join-Path $bin 'vice-menu-input'
@@ -57,7 +57,7 @@ function Update-ViceShortcuts {
     if ($helpers -contains 'trainer-ui.ps1') { Set-ViceShortcut 'LARP Vice City M3 Trainer' 'trainer-ui.ps1' }
 }
 if ($Restore) {
-    if ((Get-FileHash $backup).Hash -ne $stock -or $current -ne (Get-Content "$backup.hash" -Raw).Trim()) {
+    if ((Get-FileHash -LiteralPath $backup).Hash -ne $stock -or $current -ne (Get-Content -LiteralPath "$backup.hash" -Raw).Trim()) {
         throw 'Launcher changed. Restore the matching version manually.'
     }
     $previous = "$file.$([guid]::NewGuid()).tmp"
@@ -67,7 +67,7 @@ if ($Restore) {
     foreach ($name in $helpers) {
         $path = Join-Path $bin $name
         $source = Join-Path $PSScriptRoot $name
-        if ((Test-Path $path) -and (Test-Path $source) -and (Get-FileHash $path).Hash -eq (Get-FileHash $source).Hash) {
+        if ((Test-Path -LiteralPath $path) -and (Test-Path -LiteralPath $source) -and (Get-FileHash -LiteralPath $path).Hash -eq (Get-FileHash -LiteralPath $source).Hash) {
             Remove-Item -LiteralPath $path
         }
     }
@@ -86,10 +86,10 @@ if ((Get-FileHash -LiteralPath (Join-Path $bin 'launcher-options.json')).Hash -n
     throw 'Install the original AMD 4.7.3 Windows package first.'
 }
 if ($current -ne $stock) { throw 'Requires the unmodified Windows AMD 4.7.3 launcher.' }
-if ((Test-Path $backup) -and (Get-FileHash $backup).Hash -ne $stock) { throw 'Unexpected backup file.' }
+if ((Test-Path -LiteralPath $backup) -and (Get-FileHash -LiteralPath $backup).Hash -ne $stock) { throw 'Unexpected backup file.' }
 $content = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'launcher2.ps1'))
 foreach ($asset in 'vice-logo.png','vice-sunset.png') {
-    if (!(Test-Path (Join-Path $PSScriptRoot $asset))) { throw "Missing $asset" }
+    if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $asset))) { throw "Missing $asset" }
 }
 $temp = "$file.$([guid]::NewGuid()).tmp"
 if (Test-Path -LiteralPath $marker) { throw 'Existing trainer marker. Restore the previous installation first.' }
@@ -110,7 +110,7 @@ try {
         $added += $path
     }
     [IO.File]::WriteAllText($temp, $content, [Text.UTF8Encoding]::new($true))
-    Set-Content "$backup.hash" (Get-FileHash $temp).Hash -Encoding ASCII
+    Set-Content -LiteralPath "$backup.hash" (Get-FileHash -LiteralPath $temp).Hash -Encoding ASCII
     [IO.File]::Replace($temp, $file, $backup)
 } catch {
     foreach ($path in $added) { Remove-Item -LiteralPath $path }
@@ -119,7 +119,7 @@ try {
     }
     throw
 } finally {
-    if (Test-Path $temp) { Remove-Item -LiteralPath $temp }
+    if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp }
 }
 Update-ViceShortcuts
 Write-Output 'Vice City theme installed. Open launcher.cmd.'

@@ -1,6 +1,6 @@
 # Vice City UI 1.5.6 · Optional story trainer for AMD 4.7.3
 
-**[Download the trainer edition](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.6-trainer/Vice-City-UI-1.5.6-Trainer.zip)** · [Standard launcher](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.6) · [Save Manager](#save-manager) · [Release notes and checksum](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.6-trainer)
+**[Download the trainer edition](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.6-trainer/Vice-City-UI-1.5.6-Trainer-AutoSetup.zip)** · [Standard launcher](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.6) · [Save Manager](#save-manager) · [Release notes and checksum](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.6-trainer)
 
 ## Build M3
 
@@ -8,7 +8,13 @@ The Windows package includes the M3 executable. **Experimental → M3 performanc
 
 On a Ryzen 7 9800X3D and RX 9070 XT, the standard build averaged [50.71 rendered FPS across four Route 1 drives](https://github.com/iceboerg00/larp-amd/issues/1235). The mean 1% low was 30.04 FPS. Generated frames were excluded. Performance varies with hardware and settings.
 
-Close the game and launcher. Restore any earlier theme with its original installer first. Extract the entire `vice-city` folder beside `launcher.cmd` in a clean AMD 4.7.3 install and run **vice-city/Install.cmd**. The installer creates a desktop shortcut with the new icon. This edition also creates a separate offline story trainer shortcut. To skip shortcuts, add `-NoShortcut` to the manual installation command below. The screenshots below show the previous UI.
+## Automatic installation
+
+1. Close the game and launcher. Back up your saves. If upgrading, restore the previous theme with its own installer and move the old `vice-city` folder aside.
+2. Extract **Vice-City-UI-1.5.6-Trainer-AutoSetup.zip** anywhere, including your Desktop. Run **vice-city/Install.cmd**.
+3. Confirm the detected stock AMD 4.7.3 installation or browse to the folder containing both `launcher.cmd` and `bin`. Leave the installed `vice-city` folder there for artwork and restore.
+
+Use **LARP Vice City M3 Trainer** for offline story mode or **LARP Vice City M3** for ordinary play. The M3 runtime and graphics settings are unchanged.
 
 ![Separate Play with trainer launcher](Trainer155.png)
 
@@ -16,9 +22,11 @@ For offline story mode only. This edition includes both launch modes. Back up yo
 
 ## Install
 
+For manual installation only, follow the steps below instead of running AutoSetup.
+
 Close the game and launcher. Use the clean [AMD 4.7.3 Windows package](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3). If a previous theme is installed, restore it using its own installer before replacing anything. If a previous install left logs in `bin\vice-menu-input`, move the leftover folder to a backup location. Keep a copy of the previous setup.
 
-Extract the whole `vice-city` folder from **Vice-City-UI-1.5.6-Trainer.zip** next to `launcher.cmd`. Install this edition once, using PowerShell in that folder.
+Extract the whole `vice-city` folder from **Vice-City-UI-1.5.6-Trainer-AutoSetup.zip** next to `launcher.cmd`. Install this edition once, using PowerShell in that folder.
 
 ~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\vice-city\theme.ps1 -Trainer
@@ -173,7 +181,7 @@ The optional build uses [separate trainer runtime sources](https://github.com/bi
 For an offline installation and restore check, run the following command with the release ZIP and a clean, unpacked 4.7.3 installation.
 
 ~~~powershell
-python tests/test_release.py Vice-City-UI-1.5.6-Trainer.zip C:\LARP\stock473
+python tests/test_release.py Vice-City-UI-1.5.6-Trainer-AutoSetup.zip C:\LARP\stock473
 ~~~
 
 We tested the standard build in game on Windows with a DualSense and a copied profile. The menu shortcuts worked, the cursor stayed visible and the Controller row updated immediately after rebinding. The LARP Display options appeared. Switching from DualSense to keyboard and back kept the last device's icons. While driving, the camera returned after the mouse was idle.
