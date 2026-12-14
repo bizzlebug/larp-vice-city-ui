@@ -45,7 +45,7 @@ def check_routes(root, trainer):
     # Keep the installed launch script intact. Run only its option processing and
     # runtime selection in a copy alongside it. Stop before logging or any launch.
     bin_dir = root / "bin"
-    script = bin_dir / ("trainer-launch.ps1" if trainer else "vice-launch.ps1")
+    script = bin_dir / "vice-launch.ps1"
     prefix, marker, _ = script.read_text("utf-8-sig").partition("$logs = Join-Path $here 'logs'")
     check(marker and "Start-Process" not in prefix, f"Check launch boundary in {script.name}")
     probe = bin_dir / "check-route.ps1"
@@ -65,13 +65,11 @@ def check_routes(root, trainer):
 
     def route(layout=None, speed=None, aim=None):
         runtime = "larp-vice.exe"
-        if trainer:
-            runtime = "larp-trainer-menu.exe"
         expected = dict(runtime=runtime, pointer="0", native="0", speaker="0", radio="0", gain="0", layout=layout, speed=speed, aim=aim)
         actual = json.loads(powershell(root, probe).splitlines()[-1])
         check(actual == expected, f"{script.name} expected {expected}, got {actual}")
 
-    ui = bin_dir / ("trainer-ui.ps1" if trainer else "launcher2.ps1")
+    ui = bin_dir / "launcher2.ps1"
 
     def save(settings):
         result = powershell(root, ui, "-NoStart", "-Shot", "unused.png", "-TestSet", settings)
@@ -97,12 +95,12 @@ def check_routes(root, trainer):
     for setting in ("exp_window_cull_order=on", "exp_indirect_draw_budget=on", "exp_frame_pacing=on", "exp_mvfg=3"):
         state.write_text("x\n" + setting + "\n", encoding="ascii")
         runtime = json.loads(powershell(root, probe).splitlines()[-1])["runtime"]
-        check(runtime == ("larp-trainer-menu.exe" if trainer else "larp-vice.exe"), f"Wrong runtime for {setting}")
+        check(runtime == "larp-vice.exe", f"Wrong runtime for {setting}")
     for pointer, native in [(True, False), (False, True), (True, True)]:
         state.write_text("x\nexp_menu_pointer = {}\nexp_native_settings = {}\n".format(
             "on" if pointer else "off", "on" if native else "off"), encoding="ascii")
         for mode in [(), ("-PrepareShaders",), ("-BenchRuns", "1")]:
-            result = json.loads(powershell(root, probe, *mode).splitlines()[-1])
+            result = json.loads(powershell(root, probe, *(["-StoryTrainer"] if trainer else []), *mode).splitlines()[-1])
             expected = "larp-trainer-menu.exe" if trainer and not mode else "larp-vice.exe"
             check(result["runtime"] == expected, f"Unexpected runtime for {mode}")
             check((result["pointer"], result["native"]) == (str(int(pointer)), str(int(native))),
@@ -111,7 +109,7 @@ def check_routes(root, trainer):
         state.write_text(f"x\nexp_ds_speaker = {enabled}\nexp_ds_police_radio = {radio}\n"
                          f"exp_ds_speaker_db = {gain}\n", encoding="ascii")
         for mode in [(), ("-PrepareShaders",), ("-BenchRuns", "1")]:
-            result = json.loads(powershell(root, probe, *mode).splitlines()[-1])
+            result = json.loads(powershell(root, probe, *(["-StoryTrainer"] if trainer else []), *mode).splitlines()[-1])
             expected = "larp-trainer-menu.exe" if trainer and not mode else "larp-vice.exe"
             check(result["runtime"] == expected, f"Wrong speaker runtime for {mode}")
             check(result["speaker"] == str(int(enabled == "on")), "Wrong speaker setting")
@@ -142,17 +140,17 @@ def exercise(package, stock, root, trainer):
     theme = root / "vice-city" / "theme.ps1"
     powershell(root, theme, "-ShortcutDirectory", str(root), *(["-Trainer"] if trainer else []))
     check(controls.read_bytes() == original_keys, "Install changed existing bindings")
-    for name in ("larp-trainer-menu.exe", "trainer-launch.ps1", "trainer-ui.ps1", "vice-menu-input"):
+    for name in ("larp-trainer-menu.exe", "vice-menu-input"):
         check((bin_dir / name).exists() == trainer, f"Unexpected install state for {name}")
     check((root / "LARP Vice City M3.lnk").exists(), "Missing M3 shortcut")
-    check((root / "LARP Vice City M3 Trainer.lnk").exists() == trainer, "Unexpected trainer shortcut state")
+    check(not (root / "LARP Vice City M3 Trainer.lnk").exists(), "Unexpected trainer shortcut state")
     check_routes(root, trainer)
     saved = controls.read_bytes()
     for folder in ("saves", "storage"):
         path = root / "data" / "7952987A" / folder
         path.mkdir(parents=True, exist_ok=True)
         (path / "fixture").write_bytes(b"synthetic data")
-    ui = "trainer-ui.ps1" if trainer else "launcher2.ps1"
+    ui = "launcher2.ps1"
     result = powershell(root, probe, "-Launcher", ui)
     check("PASS" in result, result)
     print(result.splitlines()[-1], flush=True)
@@ -170,7 +168,7 @@ if __name__ == "__main__":
     parser.add_argument("stock", type=Path)
     args = parser.parse_args()
     with ZipFile(args.zip) as archive:
-        has_trainer = "vice-city/Trainer.cmd" in archive.namelist()
+        has_trainer = "vice-city/larp-trainer-menu.exe" in archive.namelist()
         if not has_trainer:
             check(not any(any(word in path.lower() for word in ("trainer", "vicehook", "vice-menu-input"))
                           for path in archive.namelist()), "Unexpected plugin or trainer in standard ZIP")

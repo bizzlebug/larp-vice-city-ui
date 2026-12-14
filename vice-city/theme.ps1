@@ -10,7 +10,7 @@ $helpers = 'vice-city.ico','vice-launch.ps1','larp-vice.exe','save-manager.ps1',
 $marker = "$backup.trainer"
 $pluginDir = Join-Path $bin 'vice-menu-input'
 if (($Restore -and (Test-Path -LiteralPath $marker)) -or ($Trainer -and !$Restore)) {
-    $helpers += 'trainer-ui.ps1','trainer-launch.ps1','larp-trainer-menu.exe'
+    $helpers += 'larp-trainer-menu.exe'
     $helpers += @('ViceMenu.asi','ViceHook.dll','LICENSE','LICENSE-nativedb','MinHook-LICENSE.txt','Kerosene-LICENSE.txt','NOTICE.md','vehicle-list.md') | ForEach-Object { "vice-menu-input\$_" }
 }
 function Set-ViceShortcut([string]$Name,[string]$ScriptFile) {
@@ -54,7 +54,6 @@ function Set-ViceShortcut([string]$Name,[string]$ScriptFile) {
 }
 function Update-ViceShortcuts {
     Set-ViceShortcut 'LARP Vice City M3' 'launcher2.ps1'
-    if ($helpers -contains 'trainer-ui.ps1') { Set-ViceShortcut 'LARP Vice City M3 Trainer' 'trainer-ui.ps1' }
 }
 if ($Restore) {
     if ((Get-FileHash -LiteralPath $backup).Hash -ne $stock -or $current -ne (Get-Content -LiteralPath "$backup.hash" -Raw).Trim()) {
@@ -123,4 +122,3 @@ try {
 }
 Update-ViceShortcuts
 Write-Output 'Vice City theme installed. Open launcher.cmd.'
-

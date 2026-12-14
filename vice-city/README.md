@@ -4,13 +4,19 @@
 
 For offline story mode only. [Standard 1.5.5 base source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.5-standard) · [ViceHook and ViceMenu source](https://github.com/bizzlebug/vicehook/tree/42c932e1a348b3160be97f69099fa740a7ac1b30)
 
+## One launcher, two play modes
+
+Restore the previous theme and move the old vice-city folder aside before upgrading. Run Install.cmd from the extracted ZIP. Open **LARP Vice City M3** or launcher.cmd. On Play, turn **Launch with trainer** on for offline story mode, then choose **Play with trainer**. Press Insert or F4 in game. Turn it off before launching for standard play. To change modes after starting the game, exit the game and reopen the launcher.
+
+The switch starts off each time. Shader preparation and benchmarks always use the standard executable. A stock install without trainer files has no trainer switch.
+
 ## Automatic setup
 
 Extract the entire ZIP, close LARP and double-click vice-city/Install.cmd. Confirm the detected stock AMD 4.7.3 installation or browse to the folder containing launcher.cmd and bin. If you have an older theme, restore it using its own installer first, then move the old vice-city folder aside. Keep the installed vice-city folder beside launcher.cmd for artwork and restore. The manual steps below are an alternative.
 
 ## Build M3 for AMD 4.7.3
 
-Close the launcher and game. If upgrading, run the old theme.ps1 with -Restore before replacing the old vice-city folder. Extract this folder beside launcher.cmd and double-click vice-city/Install.cmd. This includes the M3 runtime and creates **LARP Vice City M3** and **LARP Vice City M3 Trainer** on your desktop. Use the manual command below with -NoShortcut to skip shortcuts. Restore removes matching shortcuts. Keep the installation folder in place.
+
 
 Experimental → M3 performance profile is on by default. Restart the game after changing it. Graphics settings remain yours. Results vary by hardware and settings. The links above document the earlier base version.
 
@@ -24,8 +30,8 @@ Extract the whole `vice-city` folder from **Vice-City-UI-1.5.6-Trainer.zip** nex
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\vice-city\theme.ps1 -Trainer
 ~~~
 
-- Open `vice-city\Trainer.cmd` for the trainer. Press **Insert** or **F4**, navigate with the arrow keys, select with Enter and go back with Backspace.
-- Open **launcher.cmd** for ordinary play. Both launchers use the same settings. Shader preparation and benchmarks use the standard companion.
+
+
 - The trainer loads native plugins from `bin\vice-menu-input` even with regular LARP mods disabled. Keep other plugins out of that folder.
 
 ## DualSense feedback

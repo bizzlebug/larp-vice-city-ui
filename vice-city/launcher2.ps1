@@ -652,6 +652,33 @@ function Keys-Of([string]$v) { @($v -split ',' | ForEach-Object { $_.Trim().ToUp
         FontFamily="Segoe UI" FontSize="14" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
   <WindowChrome.WindowChrome><WindowChrome CaptionHeight="34" GlassFrameThickness="0" CornerRadius="0" ResizeBorderThickness="6" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
   <Window.Resources>
+    <Style x:Key="StorySwitch" TargetType="ToggleButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <StackPanel Orientation="Horizontal" Background="Transparent">
+              <TextBlock x:Name="Mode" Text="Off" Foreground="#C3B4D3" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold"/>
+              <Border x:Name="Track" Background="#493957" BorderThickness="1" BorderBrush="#8B769D" Width="48" Height="26" CornerRadius="13">
+                <Ellipse x:Name="Thumb" Width="18" Height="18" Margin="3,0" HorizontalAlignment="Left" Fill="#FFF5F6"/>
+              </Border>
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Mode" Property="Text" Value="On"/>
+                <Setter TargetName="Mode" Property="Foreground" Value="#FF90C1"/>
+                <Setter TargetName="Track" Property="Background" Value="#FF76AC"/>
+                <Setter TargetName="Track" Property="BorderBrush" Value="#FF76AC"/>
+                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                <Setter TargetName="Thumb" Property="Fill" Value="#171124"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="White"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="White"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <DrawingImage x:Key="Mark"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Brush="Transparent" Geometry="M0,0 H64 V64 H0 Z"/><GeometryDrawing Brush="#CFE8FB" Geometry="M32,4 L25,13 L21,14 L16,22 L12,27 L30,27 L27,16 Z"/><GeometryDrawing Brush="#FFFFFF" Geometry="M32,4 L27,16 L30,27 L37,27 L36,15 Z"/><GeometryDrawing Brush="#93CBF6" Geometry="M32,4 L36,15 L37,27 L47,27 L44,16 L40,14 Z"/><GeometryDrawing Brush="#5CA9EA" Geometry="M44,16 L48,21 L52,27 L47,27 Z"/><GeometryDrawing Brush="#A9D6F8" Geometry="M21,14 L16,22 L22,27 L12,27 Z"/><GeometryDrawing Brush="#1668B8" Geometry="M11,31 L22,31 L24,44 L26,53 L20,46 L15,39 Z"/><GeometryDrawing Brush="#62EBDD" Geometry="M22,31 L36,31 L33,43 L30,51 L32,61 L26,53 L24,44 Z"/><GeometryDrawing Brush="#1E86D6" Geometry="M36,31 L44,31 L42,43 L37,51 L32,61 L30,51 L33,43 Z"/><GeometryDrawing Brush="#0D4F9A" Geometry="M44,31 L53,31 L49,40 L44,47 L40,54 L32,61 L37,51 L42,43 Z"/><GeometryDrawing Brush="#2A9BE0" Geometry="M3,28 Q10,26 17,28 T31,28 T45,28 T61,28 L61,31 Q54,33 47,31 T33,31 T19,31 T3,31 Z"/><GeometryDrawing Brush="#A7DBFA" Geometry="M3,28 Q10,26 17,28 T31,28 T45,28 T61,28 L61,29 Q54,31 47,29 T33,29 T19,29 T3,29 Z"/></DrawingGroup></DrawingImage.Drawing></DrawingImage>
     <SolidColorBrush x:Key="Line" Color="#382849"/>
     <SolidColorBrush x:Key="Muted" Color="#C5B7D6"/>
@@ -1225,6 +1252,7 @@ function Start-Game([string[]]$more = @(), [string]$backTo = '') {
     if (!(Save-Changes)) { return }
     if ($NoStart) { $win.Close(); return }
     if (-not (Game-Found)) { Say 'Choose the game''s folder first (Play page, Game files).'; return }
+    if ($script:storyEnabled -and !$more.Count -and !$backTo) { $more = @('-StoryTrainer') }
     [void](Start-Launch $more $backTo)
     $win.Close()
 }
@@ -1261,6 +1289,7 @@ $timer.Add_Tick({
         Queue-Render
     }
 })
+$script:storyEnabled = $false
 function Show-Play {
     $c = $ui.Content
     $found = Game-Found
@@ -1306,8 +1335,24 @@ function Show-Play {
         $badge.Margin = '0,5,0,0'
         [void]$left.Children.Add($badge)
     }
-    $go = Btn 'Play' $null { Start-Game }; $go.Background = $accent; $go.BorderBrush = $accent; $go.Foreground = Brush '#171124'; $go.FontWeight = 'SemiBold'; $go.FontSize = 17; $go.MinHeight = 52; $go.Padding = '48,0'
+    $label = if ($script:storyEnabled) { 'Play with trainer' } else { 'Play' }
+    $go = Btn $label $null { Start-Game }; $go.Background = $accent; $go.BorderBrush = $accent; $go.Foreground = Brush '#171124'; $go.FontWeight = 'SemiBold'; $go.FontSize = 17; $go.MinHeight = 52; $go.Padding = '48,0'
     $headRow = Frame-Row $left $go '0,22,0,18'; $headRow.BorderThickness = 0; [void]$c.Children.Add($headRow)
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'launcher2.ps1.vice-original.trainer') -PathType Leaf) {
+        $script:storyPlay = $go
+        $toggle = New-Object Windows.Controls.Primitives.ToggleButton
+        $toggle.Style = $win.Resources['StorySwitch']
+        $toggle.IsChecked = $script:storyEnabled
+        $toggle.Tag = 'story-mode'
+        [Windows.Automation.AutomationProperties]::SetName($toggle, 'Launch with trainer')
+        $toggle.Add_Click({
+            param($sender, $eventArgs)
+            $script:storyEnabled = [bool]$sender.IsChecked
+            $script:storyPlay.Content = if ($script:storyEnabled) { 'Play with trainer' } else { 'Play' }
+            $ui.Play.Content = if ($script:storyEnabled) { 'Play with trainer' } else { 'Play' }
+        })
+        [void]$c.Children.Add((Plain-Row 'Launch with trainer' 'Offline story mode only. Press Insert or F4 in game. Resets to Off when you reopen the launcher.' $toggle))
+    }
     if (-not $found -or $script:showFirst) {
         # the first start, three steps
         [void]$c.Children.Add((Heading 'First start'))

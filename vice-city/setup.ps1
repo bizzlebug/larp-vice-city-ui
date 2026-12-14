@@ -18,7 +18,7 @@ $required = @(
     'ray-guard\3592426e3e9142d8.compute.dxil','ray-guard\6d7fe7745ab9c6d8.compute.dxil',
     'ray-guard\b58eb3ca6ee46427.compute.dxil','LICENSE.txt','README.md'
 )
-$required += @('larp-trainer-menu.exe','trainer-launch.ps1','trainer-ui.ps1','Trainer.cmd','vice-menu-input\Kerosene-LICENSE.txt','vice-menu-input\LICENSE','vice-menu-input\LICENSE-nativedb','vice-menu-input\MinHook-LICENSE.txt','vice-menu-input\NOTICE.md','vice-menu-input\vehicle-list.md','vice-menu-input\ViceHook.dll','vice-menu-input\ViceMenu.asi')
+$required += @('larp-trainer-menu.exe','vice-menu-input\Kerosene-LICENSE.txt','vice-menu-input\LICENSE','vice-menu-input\LICENSE-nativedb','vice-menu-input\MinHook-LICENSE.txt','vice-menu-input\NOTICE.md','vice-menu-input\vehicle-list.md','vice-menu-input\ViceHook.dll','vice-menu-input\ViceMenu.asi')
 $parameters = @{ Trainer = $true; NoShortcut = $NoShortcut; ShortcutDirectory = $ShortcutDirectory }
 function Get-Problem([string]$Root) {
     if (!(Test-Path -LiteralPath (Join-Path $Root 'launcher.cmd') -PathType Leaf)) {

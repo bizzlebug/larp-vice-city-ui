@@ -7,7 +7,7 @@ with tempfile.TemporaryDirectory(prefix='Vice M3 ') as tmp:
     root=Path(tmp)
     desk=root/'Desktop'
     with zipfile.ZipFile(archive) as z:
-        trainer='vice-city/Trainer.cmd' in z.namelist()
+        trainer='vice-city/larp-trainer-menu.exe' in z.namelist()
         z.extractall(desk)
     package=desk/'vice-city'
     setup=package/'setup.ps1'
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix='Vice M3 ') as tmp:
     assert (game/'bin/larp-vice.exe').read_bytes()==(package/'larp-vice.exe').read_bytes()
     assert (game/'bin/larp-trainer-menu.exe').exists()==trainer
     assert (game/'bin/vice-menu-input/ViceMenu.asi').exists()==trainer
-    assert len(list(desk.glob('*.lnk')))==1+int(trainer)
+    assert len(list(desk.glob('*.lnk')))==1
     install(game,'already installed')
     assert find()==[]
     def restore():

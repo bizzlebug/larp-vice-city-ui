@@ -10,7 +10,7 @@
 # (-BenchRoute <n>: that route alone; -BenchFixed: fixed settings for comparing) and closes the game after the
 # last; -PrepareShaders builds the shaders and pipelines without starting the game. The launcher's own options
 # are the lines after the first of launcher.ini.
-param([switch]$Intro, [switch]$SeriesS, [int]$BenchRuns = 0, [int]$BenchRoute = 0, [switch]$BenchFixed, [switch]$PrepareShaders)
+param([switch]$StoryTrainer, [switch]$Intro, [switch]$SeriesS, [int]$BenchRuns = 0, [int]$BenchRoute = 0, [switch]$BenchFixed, [switch]$PrepareShaders)
 $ErrorActionPreference = 'Stop'
 $bin = $PSScriptRoot
 $here = Split-Path -Parent $bin
@@ -358,6 +358,13 @@ $env:LARP_DS_POLICE_RADIO = if ($mine.exp_ds_speaker -eq 'on' -and $mine.exp_ds_
 $env:LARP_DS_SPEAKER_GAIN_DB = $mine.exp_ds_speaker_db
 if ($env:LARP_DS_SPEAKER -eq '1') {
     $selected += "DualSense speaker #1174 ($env:LARP_DS_SPEAKER_GAIN_DB dB, police radio $($mine.exp_ds_police_radio))"
+}
+if ($StoryTrainer -and !$PrepareShaders -and $BenchRuns -eq 0 -and !$BenchFixed -and $BenchRoute -eq 0) {
+    if (!(Test-Path -LiteralPath (Join-Path $bin 'launcher2.ps1.vice-original.trainer') -PathType Leaf)) { throw 'Trainer unavailable in this installation.' }
+    $runtime=Join-Path $bin "larp-trainer-menu.exe"
+    foreach ($item in $runtime, "$bin\vice-menu-input\ViceHook.dll", "$bin\vice-menu-input\ViceMenu.asi") {
+        if (!(Test-Path -LiteralPath $item)) { throw "Missing trainer file $item" }
+    }
 }
 # The ray guard uses the selected runtime's built-in shader directory override.
 if ($mine.exp_ray_guard -eq 'on') {
