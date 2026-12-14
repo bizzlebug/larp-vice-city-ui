@@ -2,6 +2,10 @@
 
 [1.5.5 base launcher source, screenshots and build instructions](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.5.5) · [1.5.5 base runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.5-standard) · [LARP AMD 4.7.3](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3)
 
+## Automatic setup
+
+Extract the entire ZIP, close LARP and double-click vice-city/Install.cmd. Confirm the detected stock AMD 4.7.3 installation or browse to the folder containing launcher.cmd and bin. If you have an older theme, restore it using its own installer first, then move the old vice-city folder aside. Keep the installed vice-city folder beside launcher.cmd for artwork and restore. The manual steps below are an alternative.
+
 ## Build M3 for AMD 4.7.3
 
 Close the launcher and game. If upgrading, run the old theme.ps1 with -Restore before replacing the old vice-city folder. Extract this folder beside launcher.cmd and double-click vice-city/Install.cmd. This includes the M3 runtime and creates **LARP Vice City M3** on your desktop. Use the manual command below with -NoShortcut to skip shortcuts. Restore removes matching shortcuts. Keep the installation folder in place.

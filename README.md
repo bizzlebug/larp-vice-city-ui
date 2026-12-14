@@ -1,6 +1,6 @@
 # Vice City UI 1.5.6 for LARP AMD 4.7.3
 
-**[Download the standard launcher](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.6/Vice-City-UI-1.5.6.zip)** · [Install](#install) · [Upgrade](#upgrading) · [Recover bindings](#recover-existing-bindings) · [Save Manager](#save-manager) · [Release notes and checksum](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.6)
+**[Download the standard launcher](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.6/Vice-City-UI-1.5.6-AutoSetup.zip)** · [Install](#install) · [Upgrade](#upgrading) · [Recover bindings](#recover-existing-bindings) · [Save Manager](#save-manager) · [Release notes and checksum](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.6)
 
 ## Build M3
 
@@ -8,7 +8,13 @@ The Windows package includes the M3 executable. **Experimental → M3 performanc
 
 On a Ryzen 7 9800X3D and RX 9070 XT, the standard build averaged [50.71 rendered FPS across four Route 1 drives](https://github.com/iceboerg00/larp-amd/issues/1235). The mean 1% low was 30.04 FPS. Generated frames were excluded. Performance varies with hardware and settings.
 
-Close the game and launcher. Restore any earlier theme with its original installer first. Extract the entire `vice-city` folder beside `launcher.cmd` in a clean AMD 4.7.3 install and run **vice-city/Install.cmd**. The installer creates a desktop shortcut with the new icon. The standard package contains no trainer. To skip shortcuts, add `-NoShortcut` to the manual installation command below. The screenshots below show the previous UI.
+## Automatic installation
+
+1. Close the game and launcher. Back up your saves. If upgrading, restore the previous theme with its own installer and move the old `vice-city` folder aside.
+2. Extract **Vice-City-UI-1.5.6-AutoSetup.zip** anywhere, including your Desktop. Run **vice-city/Install.cmd**.
+3. Confirm the detected stock AMD 4.7.3 installation or browse to the folder containing both `launcher.cmd` and `bin`. Leave the installed `vice-city` folder there for artwork and restore.
+
+Use the **LARP Vice City M3** desktop shortcut for standard play. This package contains no trainer. The M3 runtime and graphics settings are unchanged.
 
 ![Play page with the menu and speaker options enabled](Play155.png)
 
@@ -87,8 +93,10 @@ Thanks to [GnarlySloth for the archive request](https://github.com/iceboerg00/la
 
 ## Install
 
+For manual installation only, follow the steps below instead of running AutoSetup.
+
 1. Close the game and launcher. Back up your settings and saves. Use a clean LARP AMD **4.7.3** Windows installation.
-2. Extract **Vice-City-UI-1.5.6.zip** from the release assets. Keep the entire `vice-city` folder next to `launcher.cmd`. GitHub’s automatic source archives omit compiled programs.
+2. Extract **Vice-City-UI-1.5.6-AutoSetup.zip** from the release assets. Keep the entire `vice-city` folder next to `launcher.cmd`. GitHub’s automatic source archives omit compiled programs.
 3. In PowerShell, from the folder containing `launcher.cmd`, run
 
 ~~~powershell
@@ -179,7 +187,7 @@ The packaged companion is built from [the standard runtime source](https://githu
 For an offline installation and restore check, run the following command with the release ZIP and a clean, unpacked 4.7.3 installation.
 
 ~~~powershell
-python tests/test_release.py Vice-City-UI-1.5.6.zip C:\LARP\stock473
+python tests/test_release.py Vice-City-UI-1.5.6-AutoSetup.zip C:\LARP\stock473
 ~~~
 
 We tested the standard build in game on Windows with a DualSense and a copied profile. The menu shortcuts worked, the cursor stayed visible and the Controller row updated immediately after rebinding. The LARP Display options appeared. Switching from DualSense to keyboard and back kept the last device's icons. While driving, the camera returned after the mouse was idle.
