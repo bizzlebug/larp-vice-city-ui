@@ -140,10 +140,12 @@ def exercise(package, stock, root, trainer):
     with ZipFile(package) as archive:
         archive.extractall(root)
     theme = root / "vice-city" / "theme.ps1"
-    powershell(root, theme, *(["-Trainer"] if trainer else []))
+    powershell(root, theme, "-ShortcutDirectory", str(root), *(["-Trainer"] if trainer else []))
     check(controls.read_bytes() == original_keys, "Install changed existing bindings")
     for name in ("larp-trainer-menu.exe", "trainer-launch.ps1", "trainer-ui.ps1", "vice-menu-input"):
         check((bin_dir / name).exists() == trainer, f"Unexpected install state for {name}")
+    check((root / "LARP Vice City M3.lnk").exists(), "Missing M3 shortcut")
+    check((root / "LARP Vice City M3 Trainer.lnk").exists() == trainer, "Unexpected trainer shortcut state")
     check_routes(root, trainer)
     saved = controls.read_bytes()
     for folder in ("saves", "storage"):
@@ -155,7 +157,8 @@ def exercise(package, stock, root, trainer):
     check("PASS" in result, result)
     print(result.splitlines()[-1], flush=True)
     archives = snapshot(root / "save-archives")
-    powershell(root, theme, "-Restore")
+    powershell(root, theme, "-Restore", "-ShortcutDirectory", str(root))
+    check(not list(root.glob("LARP Vice City M3*.lnk")), "Shortcut left behind")
     check(archives == snapshot(root / "save-archives"), "Restore changed archives")
     check(snapshot(bin_dir) == initial, "Restore did not put the stock files back")
     check(controls.read_bytes() == saved, "Restore changed saved bindings")

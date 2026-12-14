@@ -1,11 +1,17 @@
-# Vice-City-UI-1.5.5
+# Vice-City-UI-1.5.6
 
-[Launcher source, screenshots and build instructions](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.5.5) · [Runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.5-standard) · [LARP AMD 4.7.3](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3)
+[1.5.5 base launcher source, screenshots and build instructions](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.5.5) · [1.5.5 base runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.5-standard) · [LARP AMD 4.7.3](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3)
 
-## Install
+## Build M3 for AMD 4.7.3
+
+Close the launcher and game. If upgrading, run the old theme.ps1 with -Restore before replacing the old vice-city folder. Extract this folder beside launcher.cmd and double-click vice-city/Install.cmd. This includes the M3 runtime and creates **LARP Vice City M3** on your desktop. Use the manual command below with -NoShortcut to skip shortcuts. Restore removes matching shortcuts. Keep the installation folder in place.
+
+Experimental → M3 performance profile is on by default. Restart the game after changing it. Graphics settings remain yours. Results vary by hardware and settings. The links above document the earlier base version.
+
+## Manual installation
 
 1. Close the game and launcher. Back up your settings and saves. Use a clean LARP AMD **4.7.3** Windows installation.
-2. Extract **Vice-City-UI-1.5.5.zip** from the release assets. Keep the entire `vice-city` folder next to `launcher.cmd`. GitHub’s automatic source archives omit compiled programs.
+2. Extract **Vice-City-UI-1.5.6.zip** from the release assets. Keep the entire `vice-city` folder next to `launcher.cmd`. GitHub’s automatic source archives omit compiled programs.
 3. In PowerShell, from the folder containing `launcher.cmd`, run
 
 ~~~powershell

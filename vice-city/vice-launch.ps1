@@ -124,6 +124,7 @@ if ($opt['shader_replace'] -notin 'on', 'off') {
 # launcher.ini: the console on its first line, then the launcher's own `key = value` lines.
 $mine = @{ vehicle_layout = 'default'; hdr = 'off'; hdr_paper_white = 'default'; speed_vignette = 'on'; aim_vignette = 'on'; perf_overlay = 'off'; defer_lists = 'on'; list_priority = 'above'; unpack_threads = 'default'; advanced = 'none'; cache_dir = 'default' }
 $experiments = 'exp_window_cull_order','exp_indirect_draw_budget','exp_frame_pacing','exp_mvfg'
+$mine.exp_balanced = 'on'
 $mine.exp_menu_pointer = 'off'
 $mine.exp_native_settings = 'off'
 $mine.exp_ds_speaker = 'off'
@@ -152,6 +153,7 @@ if ($null -eq $mine.weather_fix) {
 }
 $choices = @{
     weather_fix = 'off','on'
+    exp_balanced = 'off','on'
     exp_menu_pointer = 'off','on'
     exp_native_settings = 'off','on'
     exp_ds_speaker = 'off','on'
@@ -278,7 +280,7 @@ if ($opt['shader_replace'] -eq 'off') { $none = Join-Path $bin 'shader-replace-n
 
 # The companion supplies menu keys, layout handling and native PlayStation prompt tracking.
 $runtime = Join-Path $bin 'larp-vice.exe'
-if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Reinstall the full Vice City UI 1.5.5 package.' }
+if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Reinstall the full Vice City UI 1.5.6 package.' }
 if ($mine['hdr'] -eq 'on') { $env:LARP_HDR = '1'; if ($mine['hdr_paper_white'] -ne 'default') { $env:LARP_HDR_PAPER_WHITE = $mine['hdr_paper_white'] } }
 if ($mine.vehicle_layout -eq 'pattern2') { $env:LARP_VEHICLE_LAYOUT = '2' }
 if ($mine.speed_vignette -eq 'off') { $env:LARP_SPEED_VIGNETTE = '0' }
@@ -289,6 +291,16 @@ if ($mine['perf_overlay'] -eq 'small') { $env:LARP_PERF_OVERLAY = 'mini' }
 if ($mine['defer_lists'] -eq 'on') { $env:LARP_DEFER_LISTS = '1' }
 if ($mine['list_priority'] -ne 'above') { $env:LARP_THIN_PRIORITY = $mine['list_priority'] }
 if ($mine['unpack_threads'] -ne 'default') { $env:LARP_DSTORAGE_WORKERS = $mine['unpack_threads'] }
+if ($mine.exp_balanced -eq 'on') {
+    $env:LARP_X3D_PIPELINES = '1'
+    $env:LARP_SEND_AS_PREPARED = '1'
+    $env:LARP_SEND_AS_PREPARED_PARTS = '3'
+    $env:LARP_SEND_AS_PREPARED_MIN_WEIGHT = '512'
+    $env:LARP_RECORD_SPREAD = '1'
+    $env:LARP_THIN_THREADS = '8'
+    if ($opt.record_priority -eq 'on') { $env:LARP_RECORD_PRIORITY = 'off' }
+    if ($mine.list_priority -eq 'above') { $env:LARP_THIN_PRIORITY = 'normal' }
+}
 if ($mine['advanced'] -ne 'none') {
     foreach ($pair in ($mine['advanced'] -split ';')) {
         if ($pair -match '^\s*(?:LARP_)?([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$') { Set-Item ('env:LARP_' + $Matches[1].ToUpperInvariant()) $Matches[2]; Write-Host "advanced: LARP_$($Matches[1].ToUpperInvariant())=$($Matches[2])" }
@@ -359,7 +371,7 @@ if ($mine.exp_ray_guard -eq 'on') {
 }
 $experimentLog = if ($selected.Count) { $selected -join ' ' } else { 'all off' }
 $dredLog = if ($env:LARP_D3D12_DRED -and $env:LARP_D3D12_DRED.Trim() -notin '0','off','false','') { 'on' } else { 'off' }
-Write-Host "Vice City UI 1.5.5 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+Write-Host "Vice City UI 1.5.6 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
 Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE | Vehicle layout: $($mine.vehicle_layout)"
 # A benchmark that starts by itself: the runs, one route or all, and fixed settings where asked for (they fix
 # the options for this run only; settings.ini stays as it is).
@@ -388,7 +400,7 @@ try {
         "windows:  $($os.Caption) $($os.Version) (build $($os.BuildNumber))"
         "console:  Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
         "options:  " + (($opt.Keys | Sort-Object | ForEach-Object { "$_=$($opt[$_])" }) -join ' ')
-        "Vice City UI 1.5.5 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+        "Vice City UI 1.5.6 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
     )
     Set-Content -Path (Join-Path $logs 'system.log') -Value $sys -Encoding utf8
 } catch { }
