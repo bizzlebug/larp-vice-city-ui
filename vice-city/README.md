@@ -1,14 +1,20 @@
-# Vice-City-UI-1.5.5-Trainer
+# Vice-City-UI-1.5.6-Trainer
 
-[Launcher source, screenshots and build instructions](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.5.5-trainer) · [Runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.5-trainer) · [LARP AMD 4.7.3](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3)
+[1.5.5 base launcher source, screenshots and build instructions](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.5.5-trainer) · [1.5.5 base runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.5-trainer) · [LARP AMD 4.7.3](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3)
 
-For offline story mode only. [Standard runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.5-standard) · [ViceHook and ViceMenu source](https://github.com/bizzlebug/vicehook/tree/42c932e1a348b3160be97f69099fa740a7ac1b30)
+For offline story mode only. [Standard 1.5.5 base source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.5-standard) · [ViceHook and ViceMenu source](https://github.com/bizzlebug/vicehook/tree/42c932e1a348b3160be97f69099fa740a7ac1b30)
 
-## Install
+## Build M3 for AMD 4.7.3
+
+Close the launcher and game. If upgrading, run the old theme.ps1 with -Restore before replacing the old vice-city folder. Extract this folder beside launcher.cmd and double-click vice-city/Install.cmd. This includes the M3 runtime and creates **LARP Vice City M3** and **LARP Vice City M3 Trainer** on your desktop. Use the manual command below with -NoShortcut to skip shortcuts. Restore removes matching shortcuts. Keep the installation folder in place.
+
+Experimental → M3 performance profile is on by default. Restart the game after changing it. Graphics settings remain yours. Results vary by hardware and settings. The links above document the earlier base version.
+
+## Manual installation
 
 Close the game and launcher. Use the clean [AMD 4.7.3 Windows package](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3). If a previous theme is installed, restore it using its own installer before replacing anything. If a previous install left logs in `bin\vice-menu-input`, move the leftover folder to a backup location. Keep a copy of the previous setup.
 
-Extract the whole `vice-city` folder from **Vice-City-UI-1.5.5-Trainer.zip** next to `launcher.cmd`. Install this edition once, using PowerShell in that folder.
+Extract the whole `vice-city` folder from **Vice-City-UI-1.5.6-Trainer.zip** next to `launcher.cmd`. Install this edition once, using PowerShell in that folder.
 
 ~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\vice-city\theme.ps1 -Trainer

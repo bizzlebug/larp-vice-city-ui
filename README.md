@@ -1,6 +1,14 @@
-# Vice City UI 1.5.5 · Optional story trainer for AMD 4.7.3
+# Vice City UI 1.5.6 · Optional story trainer for AMD 4.7.3
 
-**[Download the trainer edition](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.5-trainer/Vice-City-UI-1.5.5-Trainer.zip)** · [Standard launcher](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.5) · [Save Manager](#save-manager) · [Release notes and checksum](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.5-trainer)
+**[Download the trainer edition](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.6-trainer/Vice-City-UI-1.5.6-Trainer.zip)** · [Standard launcher](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.6) · [Save Manager](#save-manager) · [Release notes and checksum](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.6-trainer)
+
+## Build M3
+
+The Windows package includes the M3 executable. **Experimental → M3 performance profile** is on by default and leaves your graphics settings unchanged. Restart the game after changing it.
+
+On a Ryzen 7 9800X3D and RX 9070 XT, the standard build averaged [50.71 rendered FPS across four Route 1 drives](https://github.com/iceboerg00/larp-amd/issues/1235). The mean 1% low was 30.04 FPS. Generated frames were excluded. Performance varies with hardware and settings.
+
+Close the game and launcher. Restore any earlier theme with its original installer first. Extract the entire `vice-city` folder beside `launcher.cmd` in a clean AMD 4.7.3 install and run **vice-city/Install.cmd**. The installer creates a desktop shortcut with the new icon. This edition also creates a separate offline story trainer shortcut. To skip shortcuts, add `-NoShortcut` to the manual installation command below. The screenshots below show the previous UI.
 
 ![Separate Play with trainer launcher](Trainer155.png)
 
@@ -10,7 +18,7 @@ For offline story mode only. This edition includes both launch modes. Back up yo
 
 Close the game and launcher. Use the clean [AMD 4.7.3 Windows package](https://github.com/iceboerg00/larp-amd/releases/tag/amd-4.7.3). If a previous theme is installed, restore it using its own installer before replacing anything. If a previous install left logs in `bin\vice-menu-input`, move the leftover folder to a backup location. Keep a copy of the previous setup.
 
-Extract the whole `vice-city` folder from **Vice-City-UI-1.5.5-Trainer.zip** next to `launcher.cmd`. Install this edition once, using PowerShell in that folder.
+Extract the whole `vice-city` folder from **Vice-City-UI-1.5.6-Trainer.zip** next to `launcher.cmd`. Install this edition once, using PowerShell in that folder.
 
 ~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\vice-city\theme.ps1 -Trainer
@@ -158,14 +166,14 @@ The script verifies the installed launcher and backup before restoring the origi
 
 ## Build and verification
 
-The packaged companion is built from [the standard runtime source](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.5-standard). Follow the [Windows build instructions](https://github.com/bizzlebug/larp-amd/blob/vice-ui-1.5.5-standard/tools/vice-city/README.md#build-and-install) in a neutral build directory. Build the three optional shaders using the same instructions. Put the generated `ray-guard` folder beside `ray-guard.ps1` in the launcher source from this release.
+The packaged companion is built from [the standard runtime source](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.6/M3-Runtime-Source.zip). Follow the [Windows build instructions](https://github.com/bizzlebug/larp-amd/blob/vice-ui-1.5.5-standard/tools/vice-city/README.md#build-and-install) in a neutral build directory. Build the three optional shaders using the same instructions. Put the generated `ray-guard` folder beside `ray-guard.ps1` in the launcher source from this release.
 
-The optional build uses [separate trainer runtime sources](https://github.com/bizzlebug/larp-amd/tree/vice-ui-1.5.5-trainer). Repeat the standard Rust build in a separate checkout with both version variables set to `amd-4.7.3-vice-1.5.5-trainer`. Put its `larp.exe` in `vice-city` as `larp-trainer-menu.exe`. Build [ViceHook and ViceMenu](https://github.com/bizzlebug/vicehook/tree/42c932e1a348b3160be97f69099fa740a7ac1b30) with MSVC and CMake in Release mode. Place `ViceHook.dll` and `ViceMenu.asi` beside the [notices](vice-city/vice-menu-input/NOTICE.md) in `vice-city/vice-menu-input`. Keep the standard `larp-vice.exe` in `vice-city`.
+The optional build uses [separate trainer runtime sources](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.5.6-trainer/M3-Runtime-Source-Trainer.zip). Repeat the standard Rust build in a separate checkout with both version variables set to `amd-4.7.3-vice-1.5.5-trainer`. Put its `larp.exe` in `vice-city` as `larp-trainer-menu.exe`. Build [ViceHook and ViceMenu](https://github.com/bizzlebug/vicehook/tree/42c932e1a348b3160be97f69099fa740a7ac1b30) with MSVC and CMake in Release mode. Place `ViceHook.dll` and `ViceMenu.asi` beside the [notices](vice-city/vice-menu-input/NOTICE.md) in `vice-city/vice-menu-input`. Keep the standard `larp-vice.exe` in `vice-city`.
 
 For an offline installation and restore check, run the following command with the release ZIP and a clean, unpacked 4.7.3 installation.
 
 ~~~powershell
-python tests/test_release.py Vice-City-UI-1.5.5-Trainer.zip C:\LARP\stock473
+python tests/test_release.py Vice-City-UI-1.5.6-Trainer.zip C:\LARP\stock473
 ~~~
 
 We tested the standard build in game on Windows with a DualSense and a copied profile. The menu shortcuts worked, the cursor stayed visible and the Controller row updated immediately after rebinding. The LARP Display options appeared. Switching from DualSense to keyboard and back kept the last device's icons. While driving, the camera returned after the mouse was idle.

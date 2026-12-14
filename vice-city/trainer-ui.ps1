@@ -184,6 +184,11 @@ $expTab = [pscustomobject]@{
     name = 'Experimental'; hidden = $true
     sections = @(
         [pscustomobject]@{
+            name='Performance'; rows=@(
+                (Camera-Option 'exp_balanced' 'M3 performance profile' 'Tested on Ryzen 7 9800X3D and RX 9070 XT. Keeps graphics settings unchanged. Turn off to use normal scheduling. Advanced switches can override this profile. Restart the game to apply.' 'on')
+            )
+        }
+        [pscustomobject]@{
             name='Game menus'; rows=@(
                 (Camera-Option 'exp_menu_pointer' 'Mouse menu controls' 'Hover to highlight, click to select and use the wheel to move. Click or drag sliders. Moving the mouse after closing a menu returns control to the game.' 'off')
                 (Camera-Option 'exp_native_settings' 'Native game settings' 'Rebind keys in Settings > Controller and adjust graphics in Settings > Display. After rebinding, some button prompts may need a restart to show the new keys.' 'off')
@@ -778,7 +783,7 @@ function Keys-Of([string]$v) { @($v -split ',' | ForEach-Object { $_.Trim().ToUp
           <Button x:Name="CapClose" Style="{StaticResource Cap}" Content="&#x2715;" ToolTip="Close"/>
         </StackPanel>
         <Image x:Name="LogoSmall" Source="{StaticResource Mark}" Width="16" Height="16" Margin="12,0,0,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-        <TextBlock Text="LARP AMD   /   Vice City UI 1.5.5" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+        <TextBlock Text="LARP AMD   /   Vice City UI 1.5.6 M3 Trainer" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
       </DockPanel>
     </Border>
     <Grid Grid.Row="1">
@@ -895,6 +900,10 @@ if (Test-Path $logoFile) {
         $pic.BeginInit(); $pic.CacheOption = 'OnLoad'; $pic.UriSource = New-Object Uri $logoFile; $pic.EndInit(); $pic.Freeze()
         $ui.Logo.Source = $pic; $ui.LogoSmall.Source = $pic; $win.Icon = $pic
     } catch { }
+}
+$viceIcon = Join-Path $PSScriptRoot 'vice-city.ico'
+if (Test-Path -LiteralPath $viceIcon) {
+    try { $win.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([uri]$viceIcon) } catch { }
 }
 # a maximized window without its own frame reaches a few pixels past the screen's edge
 $win.Add_StateChanged({ $ui.Frame.Margin = $(if ($win.WindowState -eq 'Maximized') { '7' } else { '0' }) })

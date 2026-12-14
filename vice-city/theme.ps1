@@ -1,17 +1,60 @@
 ﻿# Keep vice-city next to launcher.cmd. Close the launcher before installing or restoring.
-param([switch]$Restore, [switch]$Trainer)
+param([switch]$Restore, [switch]$Trainer, [switch]$NoShortcut, [string]$ShortcutDirectory)
 $ErrorActionPreference = 'Stop'
 $bin = Join-Path (Split-Path $PSScriptRoot) 'bin'
 $file = Join-Path $bin 'launcher2.ps1'
 $backup = "$file.vice-original"
 $stock = '232926F35738317830AB36B0E3FB1CA8060C4D22FFE37FFCBA76F687DACFC640'
 $current = (Get-FileHash $file).Hash
-$helpers = 'vice-launch.ps1','larp-vice.exe','save-manager.ps1','save-manager-ui.ps1'
+$helpers = 'vice-city.ico','vice-launch.ps1','larp-vice.exe','save-manager.ps1','save-manager-ui.ps1'
 $marker = "$backup.trainer"
 $pluginDir = Join-Path $bin 'vice-menu-input'
 if (($Restore -and (Test-Path -LiteralPath $marker)) -or ($Trainer -and !$Restore)) {
     $helpers += 'trainer-ui.ps1','trainer-launch.ps1','larp-trainer-menu.exe'
     $helpers += @('ViceMenu.asi','ViceHook.dll','LICENSE','LICENSE-nativedb','MinHook-LICENSE.txt','Kerosene-LICENSE.txt','NOTICE.md','vehicle-list.md') | ForEach-Object { "vice-menu-input\$_" }
+}
+function Set-ViceShortcut([string]$Name,[string]$ScriptFile) {
+    if ($NoShortcut) { return }
+    try {
+        $dir = $ShortcutDirectory
+        if (!$dir) { $dir = [Environment]::GetFolderPath('DesktopDirectory') }
+        if (!$dir -or !(Test-Path -LiteralPath $dir -PathType Container)) { throw 'Shortcut folder unavailable' }
+        $shell = New-Object -ComObject WScript.Shell
+        $target = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $parameters = '-NoProfile -ExecutionPolicy Bypass -STA -File "' + (Join-Path $bin $ScriptFile) + '"'
+        $icon = Join-Path $bin 'vice-city.ico'
+        $homeDir = Split-Path $bin
+        $label = "$Name (Vice City UI 1.5.6)"
+        $available = $null
+        foreach ($i in 1..50) {
+            $suffix = if ($i -eq 1) { '' } else { " ($i)" }
+            $path = Join-Path $dir "$Name$suffix.lnk"
+            if (!(Test-Path -LiteralPath $path)) {
+                if (!$available) { $available = $path }
+                continue
+            }
+            $lnk = $shell.CreateShortcut($path)
+            if ($lnk.Description -eq $label -and $lnk.TargetPath -eq $target -and $lnk.Arguments -ceq $parameters -and
+                $lnk.WorkingDirectory -eq $homeDir -and ($lnk.IconLocation -replace ',\s*0$','') -eq $icon) {
+                if ($Restore) { Remove-Item -LiteralPath $path }
+                return
+            }
+        }
+        if ($Restore) { return }
+        if (!$available) { throw 'No free shortcut name' }
+        $lnk = $shell.CreateShortcut($available)
+        $lnk.TargetPath = $target
+        $lnk.Arguments = $parameters
+        $lnk.IconLocation = "$icon,0"
+        $lnk.Description = $label
+        $lnk.WorkingDirectory = $homeDir
+        $lnk.Save()
+        Write-Output "Created $available"
+    } catch { Write-Warning "Shortcut $Name could not be updated. Use the launcher command file. $_" }
+}
+function Update-ViceShortcuts {
+    Set-ViceShortcut 'LARP Vice City M3' 'launcher2.ps1'
+    if ($helpers -contains 'trainer-ui.ps1') { Set-ViceShortcut 'LARP Vice City M3 Trainer' 'trainer-ui.ps1' }
 }
 if ($Restore) {
     if ((Get-FileHash $backup).Hash -ne $stock -or $current -ne (Get-Content "$backup.hash" -Raw).Trim()) {
@@ -34,6 +77,7 @@ if ($Restore) {
             Remove-Item -LiteralPath $pluginDir
         }
     }
+    Update-ViceShortcuts
     Write-Output 'Original launcher restored.'
     return
 }
@@ -77,5 +121,6 @@ try {
 } finally {
     if (Test-Path $temp) { Remove-Item -LiteralPath $temp }
 }
+Update-ViceShortcuts
 Write-Output 'Vice City theme installed. Open launcher.cmd.'
 
