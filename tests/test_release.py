@@ -41,17 +41,50 @@ def snapshot(folder):
             for f in folder.rglob("*") if f.is_file()}
 
 
+def check_shader_routes(root, probe):
+    """Verify the 1.5.7 shadow layer and optional ray guard against stock."""
+    assets = root / "vice-city"
+    original = root / "bin/shader-replace"
+    stock = snapshot(original)
+    shadows = {Path(h + ".compute.dxil") for h in (
+        "002e93a6cc2aa355", "0e64f14fae060d04", "191ecaed66eea3b1",
+        "96ccb14ef981fd85", "b8f3f7979d6bbc50", "dbdbf36298727135",
+        "eae3498e6553afa8",
+    )}
+    rays = {Path(h + ".compute.dxil") for h in (
+        "3592426e3e9142d8", "6d7fe7745ab9c6d8", "b58eb3ca6ee46427",
+    )}
+    check(len(stock) == 156 and shadows - stock.keys() == {Path("eae3498e6553afa8.compute.dxil")},
+          "Expected stock AMD 4.7.3 shader files")
+    expected = stock.copy()
+    for folder, changed, state in (("shadow-fixes", shadows, "off"), ("ray-guard", rays, "on")):
+        payload = snapshot(assets / folder)
+        check(set(payload) == changed | {Path("manifest.json")}, f"Unexpected {folder} assets")
+        for name in changed:
+            check(payload[name] != stock.get(name), f"Unchanged shader {name}")
+            expected[name] = payload[name]
+        (root / "launcher.ini").write_text(f"x\nexp_ray_guard={state}\n", encoding="ascii")
+        for mode in [(), ("-PrepareShaders",), ("-BenchRuns", "1")]:
+            result = json.loads(powershell(root, probe, *mode).splitlines()[-1])
+            overlay = Path(result["shaders"]).resolve(strict=True)
+            check(root.resolve() in overlay.parents and overlay != original, "Missing local shader overlay")
+            check(snapshot(overlay) == expected, f"Wrong {folder} overlay or changed sidecar for {mode}")
+    check(snapshot(original) == stock, "Launcher changed the stock shader files")
+    print("PASS 157-file shadow and ray guard overlays for play, shader preparation and benchmarks", flush=True)
+
+
 def check_routes(root, trainer):
     # Keep the installed launch script intact. Run only its option processing and
     # runtime selection in a copy alongside it. Stop before logging or any launch.
     bin_dir = root / "bin"
     script = bin_dir / ("trainer-launch.ps1" if trainer else "vice-launch.ps1")
     prefix, marker, _ = script.read_text("utf-8-sig").partition("$logs = Join-Path $here 'logs'")
-    check(marker and "Start-Process" not in prefix, f"Check launch boundary in {script.name}")
+    check(marker and "start-process" not in prefix.lower(), f"Check launch boundary in {script.name}")
     probe = bin_dir / "check-route.ps1"
     probe.write_text(prefix + """
 [ordered]@{
     runtime = Split-Path -Leaf $runtime
+    shaders = $env:LARP_SHADER_REPLACE
     pointer = $env:LARP_MENU_POINTER
     native = $env:LARP_NATIVE_SETTINGS
     speaker = $env:LARP_DS_SPEAKER
@@ -69,6 +102,7 @@ def check_routes(root, trainer):
             runtime = "larp-trainer-menu.exe"
         expected = dict(runtime=runtime, pointer="0", native="0", speaker="0", radio="0", gain="0", layout=layout, speed=speed, aim=aim)
         actual = json.loads(powershell(root, probe).splitlines()[-1])
+        actual.pop("shaders")
         check(actual == expected, f"{script.name} expected {expected}, got {actual}")
 
     ui = bin_dir / ("trainer-ui.ps1" if trainer else "launcher2.ps1")
@@ -117,6 +151,8 @@ def check_routes(root, trainer):
             check(result["speaker"] == str(int(enabled == "on")), "Wrong speaker setting")
             check(result["radio"] == str(int(enabled == radio == "on")), "Radio ignored speaker state")
             check(result["gain"] == gain, "Wrong speaker gain")
+    if "shadow-fixes.ps1" in prefix:
+        check_shader_routes(root, probe)
     probe.unlink()
 
 
@@ -125,6 +161,7 @@ def exercise(package, stock, root, trainer):
     bin_dir.mkdir()
     for name in ("launcher2.ps1", "launcher-options.json", "logo.png"):
         shutil.copyfile(stock / "bin" / name, bin_dir / name)
+    shutil.copytree(stock / "bin/shader-replace", bin_dir / "shader-replace")
     (bin_dir / "larp.exe").touch()
     (root / "game_scarlett_master.exe").touch()
     (root / "game-dir.txt").write_text(str(root), encoding="utf-8-sig")

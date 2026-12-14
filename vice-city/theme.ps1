@@ -18,7 +18,7 @@ function Set-ViceShortcut([string]$Name,[string]$ScriptFile) {
         $parameters = '-NoProfile -ExecutionPolicy Bypass -STA -File "' + (Join-Path $bin $ScriptFile) + '"'
         $icon = Join-Path $bin 'vice-city.ico'
         $homeDir = Split-Path $bin
-        $label = "$Name (Vice City UI 1.5.6)"
+        $label = "$Name (Vice City UI 1.5.7)"
         $available = $null
         foreach ($i in 1..50) {
             $suffix = if ($i -eq 1) { '' } else { " ($i)" }

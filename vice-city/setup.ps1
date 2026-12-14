@@ -12,6 +12,15 @@ $ErrorActionPreference = 'Stop'
 $package = $PSScriptRoot
 $parent = Split-Path -Parent $package
 $required = @(
+    'shadow-fixes.ps1',
+    'shadow-fixes\manifest.json',
+    'shadow-fixes\002e93a6cc2aa355.compute.dxil',
+    'shadow-fixes\0e64f14fae060d04.compute.dxil',
+    'shadow-fixes\191ecaed66eea3b1.compute.dxil',
+    'shadow-fixes\96ccb14ef981fd85.compute.dxil',
+    'shadow-fixes\b8f3f7979d6bbc50.compute.dxil',
+    'shadow-fixes\dbdbf36298727135.compute.dxil',
+    'shadow-fixes\eae3498e6553afa8.compute.dxil',
     'Install.cmd','setup.ps1','theme.ps1','launcher2.ps1','vice-launch.ps1',
     'save-manager.ps1','save-manager-ui.ps1','larp-vice.exe','vice-city.ico',
     'vice-logo.png','vice-sunset.png','ray-guard.ps1','ray-guard\manifest.json',
@@ -63,7 +72,7 @@ function Select-Installation {
     Add-Type -AssemblyName System.Windows.Forms
     [System.Windows.Forms.Application]::EnableVisualStyles()
     $choices = @(Find-Installations)
-    $title = 'Vice City UI 1.5.6   |   Build M3'
+    $title = 'Vice City UI 1.5.7   |   Build M3'
     $picker = New-Object System.Windows.Forms.FolderBrowserDialog
     $picker.ShowNewFolderButton = $false
     $picker.Description = 'Choose your LARP AMD 4.7.3 folder containing launcher.cmd and bin.'

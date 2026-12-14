@@ -305,7 +305,7 @@ foreach ($item in @(
     @('confirm','Confirm','Accept a menu choice. Also sends A during gameplay.'),
     @('cancel','Cancel (B)','Additional Back key. Also sends B during gameplay.'),
     @('pause','Pause shortcut','Open the pause menu with an alternate key.'),
-    @('map','Map / pause shortcut','Sends Menu. The game decides which page opens.')
+    @('map','Map / pause shortcut','The game chooses the page. On the map, move a stick to take the cursor back. Move the mouse two pixels or click to use it again.')
 )) {
     $menuGroup.rows += [pscustomobject]@{
         k=$item[0]; l=$item[1]; a=$item[2]; src='controls'; c=@(); ph=$classicKeys[$item[0]]
@@ -326,7 +326,7 @@ $hints = @{
     crouch = 'Sprint on foot. Sends the left stick click.'
     enter_vehicle = 'Enter or leave a vehicle. Also activates Y interactions.'
     focus = 'Activate the special ability by clicking both sticks together.'
-    handbrake = 'Hold to apply the handbrake while driving.'
+    handbrake = 'Hold while driving. In the wheel, shops and cinematic camera this key uses its regular binding.'
     headlights = 'Tap to toggle the lights. Uses Xbox B by default and Xbox X on Pattern 2.'
     horn = 'Hold to sound the horn. With a horn key set on Pattern 2, the on-foot left stick key no longer honks.'
     interact = 'Use a D-pad Right interaction. For Y prompts, use the vehicle entry key.'
@@ -334,7 +334,7 @@ $hints = @{
     left_stick_drag = 'Hold and move the mouse to operate the left stick in puzzles.'
     move_down = 'Move backwards on foot. Brake or reverse when driving.'
     move_up = 'Move forward on foot. Accelerate when driving.'
-    radio_wheel = 'Sends D-pad Left while driving. The vehicle determines the menu.'
+    radio_wheel = 'Sends D-pad Left while driving. Hold the wheel key and press the cover key to switch panels (normally Tab + Q).'
     reload = 'Crouch or rest on foot. Also goes back in menus.'
     right_stick_drag = 'Hold and move the mouse to operate the right stick in puzzles.'
     sprint = 'Jump or climb on foot. Also confirms in menus.'
@@ -358,7 +358,7 @@ $vehicleGroup.rows = @(
     [pscustomobject]@{
         src='controls'; k='vehicle_auto_center'; l='Driving camera recenter'; ph='1'; c=@('1','auto','0'); restart=$true
         names=[pscustomobject]@{ '1'='Game default'; auto='After 1.5 s'; '0'='Free look' }
-        a='Choose After 1.5 s to smoothly center the camera behind the vehicle when the mouse is idle. Free look keeps the angle you choose.'
+        a='Choose After 1.5 s to recenter when the mouse rests. Press F8 to see the mode. Press it again within 3 seconds to change it.'
     }
     [pscustomobject]@{
         src='launcher'; k='vehicle_layout'; l='Vehicle layout'; dflt='default'; c=@('default','pattern2'); restart=$true
@@ -783,7 +783,7 @@ function Keys-Of([string]$v) { @($v -split ',' | ForEach-Object { $_.Trim().ToUp
           <Button x:Name="CapClose" Style="{StaticResource Cap}" Content="&#x2715;" ToolTip="Close"/>
         </StackPanel>
         <Image x:Name="LogoSmall" Source="{StaticResource Mark}" Width="16" Height="16" Margin="12,0,0,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-        <TextBlock Text="LARP AMD   /   Vice City UI 1.5.6 M3" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+        <TextBlock Text="LARP AMD   /   Vice City UI 1.5.7 M3" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
       </DockPanel>
     </Border>
     <Grid Grid.Row="1">
@@ -1293,6 +1293,9 @@ function Show-Play {
     $left = New-Object Windows.Controls.StackPanel
     [void]$left.Children.Add((Text $(if ($found) { 'Ready' } else { 'Choose the game''s folder' }) 26 $null 'SemiBold'))
     [void]$left.Children.Add((Text $lineText 14 $muted))
+    if ($found) {
+        [void]$left.Children.Add((Text 'F10, View + Menu or Create + Options opens settings. Select Quit game and confirm twice to exit.' 13 $muted))
+    }
     $testing = @($expRows | Where-Object { $values[(Row-Id $_)] -ne 'off' })
     if ($testing.Count) {
         $badge = Text 'Experimental  ' 13 $accent 'Medium'

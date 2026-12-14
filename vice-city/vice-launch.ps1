@@ -280,7 +280,7 @@ if ($opt['shader_replace'] -eq 'off') { $none = Join-Path $bin 'shader-replace-n
 
 # The companion supplies menu keys, layout handling and native PlayStation prompt tracking.
 $runtime = Join-Path $bin 'larp-vice.exe'
-if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Reinstall the full Vice City UI 1.5.6 package.' }
+if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Reinstall the full Vice City UI 1.5.7 package.' }
 if ($mine['hdr'] -eq 'on') { $env:LARP_HDR = '1'; if ($mine['hdr_paper_white'] -ne 'default') { $env:LARP_HDR_PAPER_WHITE = $mine['hdr_paper_white'] } }
 if ($mine.vehicle_layout -eq 'pattern2') { $env:LARP_VEHICLE_LAYOUT = '2' }
 if ($mine.speed_vignette -eq 'off') { $env:LARP_SPEED_VIGNETTE = '0' }
@@ -369,9 +369,17 @@ if ($mine.exp_ray_guard -eq 'on') {
     $env:LARP_SHADER_REPLACE = & $guardScript -InstallRoot $here
     $selected += 'Ray guard #1150 (3 shaders)'
 }
+# Merge the corrected shadow programs with stock or ray-guard shaders.
+# Disabled replacements and explicit user paths take precedence.
+$shadowDir = Join-Path $here 'vice-city\shadow-fixes'
+if ($opt.shader_replace -ne 'off' -and (!$env:LARP_SHADER_REPLACE -or $mine.exp_ray_guard -eq 'on') -and
+    (Test-Path -LiteralPath $shadowDir -PathType Container)) {
+    $env:LARP_SHADER_REPLACE = & (Join-Path $here 'vice-city\shadow-fixes.ps1') -InstallRoot $here -RayGuardDirectory $env:LARP_SHADER_REPLACE
+    Write-Host 'Shadow fixes #1266 active (7 shaders)'
+}
 $experimentLog = if ($selected.Count) { $selected -join ' ' } else { 'all off' }
 $dredLog = if ($env:LARP_D3D12_DRED -and $env:LARP_D3D12_DRED.Trim() -notin '0','off','false','') { 'on' } else { 'off' }
-Write-Host "Vice City UI 1.5.6 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+Write-Host "Vice City UI 1.5.7 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
 Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE | Vehicle layout: $($mine.vehicle_layout)"
 # A benchmark that starts by itself: the runs, one route or all, and fixed settings where asked for (they fix
 # the options for this run only; settings.ini stays as it is).
@@ -400,7 +408,7 @@ try {
         "windows:  $($os.Caption) $($os.Version) (build $($os.BuildNumber))"
         "console:  Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
         "options:  " + (($opt.Keys | Sort-Object | ForEach-Object { "$_=$($opt[$_])" }) -join ' ')
-        "Vice City UI 1.5.6 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+        "Vice City UI 1.5.7 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
     )
     Set-Content -Path (Join-Path $logs 'system.log') -Value $sys -Encoding utf8
 } catch { }
@@ -439,6 +447,18 @@ if (-not $Intro) { $args_ += '-skipToIIS' }
 Write-Host "game: $title, as an Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
 Write-Host "options.ini: frame rate $($opt['frame_rate']) (default: the game's settings, F10 or the launcher), stream budget $($opt['stream_budget'])"
 Write-Host "log:  $log"
+if ($BenchRuns -gt 0) {
+    $results = Join-Path $env:LARP_DATA_DIR 'benchmark\results.csv'
+    # A new profile writes a heading and its first result together. Only
+    # completed rows count, including legacy rows without a route column.
+    $lines = {
+        if (!(Test-Path -LiteralPath $results -PathType Leaf)) { return 0 }
+        @(Get-Content -LiteralPath $results | Where-Object {
+            $_ -match '^\d{4}-\d\d-\d\d [0-9:]+,(?:[0-9.]+,){8}[0-9.]+(?:,(?:all|\d+))?$'
+        }).Count
+    }
+    $before = & $lines
+}
 $p = Start-Process -FilePath $runtime -ArgumentList $args_ -NoNewWindow -PassThru `
     -RedirectStandardOutput $log -RedirectStandardError "$log.err"
 $null = $p.Handle
@@ -447,9 +467,6 @@ if ($BenchRuns -gt 0) {
     # the game's window is asked to close as a click on its X asks (WM_SYSCOMMAND with SC_CLOSE: larp ends the
     # title on that; a bare WM_CLOSE only takes the window away and leaves the game running without one). A game
     # that is still there a minute later is ended.
-    $results = Join-Path $env:LARP_DATA_DIR 'benchmark\results.csv'
-    $lines = { if (Test-Path $results) { @(Get-Content $results).Count } else { 0 } }
-    $before = & $lines
     Write-Host "benchmark: $BenchRuns run(s); get into the world (Enter at the title screen), the rides start by themselves"
     while (-not $p.HasExited -and ((& $lines) - $before) -lt $BenchRuns) { Start-Sleep -Seconds 2 }
     if (-not $p.HasExited) {

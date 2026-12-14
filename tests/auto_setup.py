@@ -65,6 +65,11 @@ with tempfile.TemporaryDirectory(prefix='Vice M3 ') as tmp:
     assert not (game/'vice-city/test-dialog.ps1').exists()
     assert not (game/'vice-city/unrelated.txt').exists()
     assert (game/'bin/larp-vice.exe').read_bytes()==(package/'larp-vice.exe').read_bytes()
+    if (package/'shadow-fixes.ps1').is_file():
+        assert (game/'vice-city/shadow-fixes.ps1').read_bytes()==(package/'shadow-fixes.ps1').read_bytes()
+        shadows=snapshot(package/'shadow-fixes')
+        assert len(shadows)==8 and Path('manifest.json') in shadows
+        assert snapshot(game/'vice-city/shadow-fixes')==shadows
     assert (game/'bin/larp-trainer-menu.exe').exists()==trainer
     assert (game/'bin/vice-menu-input/ViceMenu.asi').exists()==trainer
     assert len(list(desk.glob('*.lnk')))==1+int(trainer)
