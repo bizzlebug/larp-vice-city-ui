@@ -1,7 +1,9 @@
-"""Windows smoke test for a trusted release ZIP and a stock AMD 4.7.3 folder.
+"""Windows smoke test for the optional AMD 4.7.4 launcher.
 
-Run: python tests/test_release.py <zip> <stock-folder>
-The game and packaged binaries are never run. Each mode gets a fresh temp folder.
+Run from the checkout with Python 3 and Windows PowerShell 5.1:
+    python tests/test_release.py <stock-folder> <compiled-larp.exe>
+
+Only temporary copies are modified. No game files or GPU are required.
 """
 
 import argparse
@@ -12,7 +14,9 @@ from pathlib import Path
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile
+
+
+SOURCE = Path(__file__).resolve().parents[1] / "vice-city"
 
 
 def check(condition, message):
@@ -20,18 +24,22 @@ def check(condition, message):
         raise AssertionError(message)
 
 
-def powershell(root, script, *args):
+def powershell(root, script, *args, reject=False):
     env = os.environ.copy()
-    # Windows PowerShell must load its own built-ins when called from PowerShell 7.
+    # Let Windows PowerShell load its own built-ins when invoked from PowerShell 7.
     env.pop("PSMODULEPATH", None)
-    env["LARP_VEHICLE_LAYOUT"] = "2"  # Stale shell settings must not override the UI.
+    env["LARP_VEHICLE_LAYOUT"] = "2"  # Exercise stale-environment cleanup.
+    env.update(LARP_DS_SPEAKER="1", LARP_DS_POLICE_RADIO="1", LARP_DS_SPEAKER_GAIN_DB="6")
+    env.update(LARP_EXP_WINDOW_CULL_ORDER="1", LARP_EXP_INDIRECT_DRAW_BUDGET="1",
+               LARP_EXP_FRAME_PACING="1", LARP_EXP_MVFG="4", LARP_PIPELINE_WAIT_MS="17")
     result = subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
          "Bypass", "-STA", "-File", str(script), *args],
-        cwd=root, env=env,
-        capture_output=True, timeout=60,
+        cwd=root, env=env, capture_output=True, timeout=60,
     )
-    if result.returncode:
+    if reject:
+        check(result.returncode != 0, f"{script.name} accepted invalid input")
+    elif result.returncode:
         raise RuntimeError(f"{script.name} failed\n{result.stderr.decode(errors='replace')}")
     return result.stdout.decode(errors="replace").strip()
 
@@ -41,177 +49,196 @@ def snapshot(folder):
             for f in folder.rglob("*") if f.is_file()}
 
 
-def check_shader_routes(root, probe):
-    """Verify the 1.5.7 shadow layer and optional ray guard against stock."""
-    assets = root / "vice-city"
-    original = root / "bin/shader-replace"
-    stock = snapshot(original)
-    shadows = {Path(h + ".compute.dxil") for h in (
-        "002e93a6cc2aa355", "0e64f14fae060d04", "191ecaed66eea3b1",
-        "96ccb14ef981fd85", "b8f3f7979d6bbc50", "dbdbf36298727135",
-        "eae3498e6553afa8",
-    )}
-    rays = {Path(h + ".compute.dxil") for h in (
-        "3592426e3e9142d8", "6d7fe7745ab9c6d8", "b58eb3ca6ee46427",
-    )}
-    check(len(stock) == 156 and shadows - stock.keys() == {Path("eae3498e6553afa8.compute.dxil")},
-          "Expected stock AMD 4.7.3 shader files")
-    expected = stock.copy()
-    for folder, changed, state in (("shadow-fixes", shadows, "off"), ("ray-guard", rays, "on")):
-        payload = snapshot(assets / folder)
-        check(set(payload) == changed | {Path("manifest.json")}, f"Unexpected {folder} assets")
-        for name in changed:
-            check(payload[name] != stock.get(name), f"Unchanged shader {name}")
-            expected[name] = payload[name]
-        (root / "launcher.ini").write_text(f"x\nexp_ray_guard={state}\n", encoding="ascii")
-        for mode in [(), ("-PrepareShaders",), ("-BenchRuns", "1")]:
-            result = json.loads(powershell(root, probe, *mode).splitlines()[-1])
-            overlay = Path(result["shaders"]).resolve(strict=True)
-            check(root.resolve() in overlay.parents and overlay != original, "Missing local shader overlay")
-            check(snapshot(overlay) == expected, f"Wrong {folder} overlay or changed sidecar for {mode}")
-    check(snapshot(original) == stock, "Launcher changed the stock shader files")
-    print("PASS 157-file shadow and ray guard overlays for play, shader preparation and benchmarks", flush=True)
+def check_guard(root, path, *args):
+    # Even a single extra newline should invalidate the stored hash.
+    original = path.read_bytes()
+    path.write_bytes(original + b"\r\n")
+    before = snapshot(root)
+    powershell(root, root / "vice-city/theme.ps1", *args, reject=True)
+    check(snapshot(root) == before, f"Guard modified files after a change to {path.name}")
+    path.write_bytes(original)
 
 
-def check_routes(root, trainer):
-    # Keep the installed launch script intact. Run only its option processing and
-    # runtime selection in a copy alongside it. Stop before logging or any launch.
-    bin_dir = root / "bin"
-    script = bin_dir / ("trainer-launch.ps1" if trainer else "vice-launch.ps1")
-    prefix, marker, _ = script.read_text("utf-8-sig").partition("$logs = Join-Path $here 'logs'")
-    check(marker and "start-process" not in prefix.lower(), f"Check launch boundary in {script.name}")
-    probe = bin_dir / "check-route.ps1"
+def check_routes(root):
+    # Run the installed script's real configuration and selection logic, ending
+    # before it creates logs or starts a process. Neither executable is run.
+    binary = root / "bin"
+    script = binary / "vice-launch.ps1"
+    prefix, boundary, _ = script.read_text("utf-8-sig").partition("$logs = Join-Path $here 'logs'")
+    check(boundary and "start-process" not in prefix.lower(), "Review launch boundary in vice-launch.ps1")
+    probe = binary / "route.ps1"
     probe.write_text(prefix + """
 [ordered]@{
     runtime = Split-Path -Leaf $runtime
-    shaders = $env:LARP_SHADER_REPLACE
-    pointer = $env:LARP_MENU_POINTER
-    native = $env:LARP_NATIVE_SETTINGS
-    speaker = $env:LARP_DS_SPEAKER
-    radio = $env:LARP_DS_POLICE_RADIO
-    gain = $env:LARP_DS_SPEAKER_GAIN_DB
+    m3 = "$env:LARP_X3D_PIPELINES,$env:LARP_SEND_AS_PREPARED,$env:LARP_SEND_AS_PREPARED_PARTS,$env:LARP_SEND_AS_PREPARED_MIN_WEIGHT,$env:LARP_RECORD_SPREAD,$env:LARP_THIN_THREADS,$env:LARP_THIN_PRIORITY,$env:LARP_RECORD_PRIORITY,$env:LARP_PIPELINE_WORKERS"
     layout = $env:LARP_VEHICLE_LAYOUT
     speed = $env:LARP_SPEED_VIGNETTE
     aim = $env:LARP_AIM_VIGNETTE
+    hdr = $env:LARP_HDR
+    white = $env:LARP_HDR_PAPER_WHITE
+    threads = $env:LARP_PRELOAD_THREADS
+    windows = $env:LARP_EXP_WINDOW_CULL_ORDER
+    indirect = $env:LARP_EXP_INDIRECT_DRAW_BUDGET
+    pacing = $env:LARP_EXP_FRAME_PACING
+    mvfg = $env:LARP_EXP_MVFG
+    wait = $env:LARP_PIPELINE_WAIT_MS
+    speaker = $env:LARP_DS_SPEAKER
+    police = $env:LARP_DS_POLICE_RADIO
+    speaker_db = $env:LARP_DS_SPEAKER_GAIN_DB
 } | ConvertTo-Json -Compress
 """, encoding="utf-8-sig")
 
-    def route(layout=None, speed=None, aim=None):
+    def route(layout=None, speed=None, aim=None, hdr=None, white=None, threads="max",
+              *, m3="1,1,3,256,1,8,normal,off,8", windows=None, indirect=None, pacing=None, mvfg=None, wait=None,
+              speaker="0", police="0", speaker_db="0"):
         runtime = "larp-vice.exe"
-        if trainer:
-            runtime = "larp-trainer-menu.exe"
-        expected = dict(runtime=runtime, pointer="0", native="0", speaker="0", radio="0", gain="0", layout=layout, speed=speed, aim=aim)
+        expected = dict(runtime=runtime, m3=m3, layout=layout, speed=speed, aim=aim, hdr=hdr,
+                        white=white, threads=threads, windows=windows, indirect=indirect,
+                        pacing=pacing, mvfg=mvfg, wait=wait,
+                        speaker=speaker, police=police, speaker_db=speaker_db)
         actual = json.loads(powershell(root, probe).splitlines()[-1])
-        actual.pop("shaders")
-        check(actual == expected, f"{script.name} expected {expected}, got {actual}")
-
-    ui = bin_dir / ("trainer-ui.ps1" if trainer else "launcher2.ps1")
+        for key in ("windows", "indirect", "pacing", "mvfg"):
+            if actual[key] == "0":
+                actual[key] = None
+        check(actual == expected, f"Expected {expected}, got {actual}")
 
     def save(settings):
-        result = powershell(root, ui, "-NoStart", "-Shot", "unused.png", "-TestSet", settings)
-        check("saved; changed now: 0" in result, f"{ui.name} did not save {settings}")
+        # -Shot prevents the launcher from hiding the caller's console.
+        result = powershell(root, binary / "launcher2.ps1", "-NoStart", "-Shot", "unused.png",
+                            "-TestSet", settings)
+        check("saved; changed now: 0" in result, f"Failed to save {settings}")
 
+    # Toggle one experiment at a time through the WPF settings editor. A fresh
+    # process reads the saved choices, independent of the inherited shell.
+    options = root / "options.ini"
+    controls = root / "controls.ini"
+    game = root / "data/7952987A/settings.ini"
+    originals = {path: path.read_bytes() for path in (game, options, controls)}
+    route(windows="1", indirect="1")
+    save("launcher:exp_indirect_draw_budget=off;launcher:exp_window_cull_order=off;launcher:exp_balanced=off")
+    route(m3=",,,,,,,on,")
+    save("launcher:exp_balanced=on")
+    save("launcher:exp_ds_speaker=on")
+    route(speaker="1")
+    save("launcher:exp_ds_police_radio=on;launcher:exp_ds_speaker_db=12")
+    route(speaker="1", police="1", speaker_db="12")
+    save("launcher:exp_ds_speaker=off")
+    route(speaker_db="12")
+    save("launcher:exp_ds_police_radio=off;launcher:exp_ds_speaker_db=0")
+    state = root / "launcher.ini"
+    previous = state.read_bytes()
+    state.write_text("x\nadvanced = DS_SPEAKER=1;LARP_DS_POLICE_RADIO=1;DS_SPEAKER_GAIN_DB=6\n",
+                     encoding="ascii")
+    route(windows="1", indirect="1")
+    state.write_bytes(previous)
+    save("launcher:exp_window_cull_order=on")
+    route(windows="1")
+    save("launcher:exp_window_cull_order=off;launcher:exp_indirect_draw_budget=on")
+    route(indirect="1", wait=None)
+    check(options.read_bytes() == originals[options], "Temporary wait budget changed options.ini")
+    options.write_bytes(originals[options].replace(b"pipeline_wait = full", b"pipeline_wait = 4"))
+    route(indirect="1", wait="4")
+    options.write_bytes(originals[options])
+    save("launcher:exp_indirect_draw_budget=off;launcher:exp_frame_pacing=on")
+    route(pacing="1")
+    for multiplier in ("2", "3", "4"):
+        save(f"launcher:exp_frame_pacing=off;launcher:exp_mvfg={multiplier}")
+        route(mvfg=multiplier)
+        check(game.read_bytes() == originals[game], "MVFG changed the saved frame generator")
+    save("launcher:exp_window_cull_order=on;launcher:exp_indirect_draw_budget=on;launcher:exp_frame_pacing=on")
+    route(windows="1", indirect="1", pacing="1", mvfg="4", wait=None)
+    save("launcher:exp_window_cull_order=off;launcher:exp_indirect_draw_budget=off;"
+         "launcher:exp_frame_pacing=off;launcher:exp_mvfg=off")
     route()
+    for path, content in originals.items():
+        check(path.read_bytes() == content, f"Experimental switches rewrote {path.name}")
+
     save("launcher:vehicle_layout=pattern2;controls:keyboard_driving=1;controls:vehicle_action=Shift")
     route(layout="2")
-    keys = (root / "controls.ini").read_text("utf-8-sig").lower().splitlines()
+    saved = controls.read_bytes()
+    keys = saved.decode("utf-8-sig").lower().splitlines()
     for line in ["keyboard_driving = 1", "vehicle_action = shift", "headlights = m", "jump = j",
                  "horn = mouse3", "crouch = c", "flight_mouse = on"]:
         check(keys.count(line) == 1, f"Missing or duplicate binding: {line}")
 
-    save("launcher:vehicle_layout=default")
-    route()
-    state = root / "launcher.ini"
-    for layout, speed, aim in [("default", "off", "on"), ("default", "on", "off"),
-                               ("pattern2", "off", "off")]:
-        state.write_text(f"x\nvehicle_layout = {layout}\nspeed_vignette = {speed}\n"
-                         f"aim_vignette = {aim}\n", encoding="ascii")
-        route("2" if layout == "pattern2" else None,
-              "0" if speed == "off" else None, "0" if aim == "off" else None)
-    for setting in ("exp_window_cull_order=on", "exp_indirect_draw_budget=on", "exp_frame_pacing=on", "exp_mvfg=3"):
-        state.write_text("x\n" + setting + "\n", encoding="ascii")
-        runtime = json.loads(powershell(root, probe).splitlines()[-1])["runtime"]
-        check(runtime == ("larp-trainer-menu.exe" if trainer else "larp-vice.exe"), f"Wrong runtime for {setting}")
-    for pointer, native in [(True, False), (False, True), (True, True)]:
-        state.write_text("x\nexp_menu_pointer = {}\nexp_native_settings = {}\n".format(
-            "on" if pointer else "off", "on" if native else "off"), encoding="ascii")
-        for mode in [(), ("-PrepareShaders",), ("-BenchRuns", "1")]:
-            result = json.loads(powershell(root, probe, *mode).splitlines()[-1])
-            expected = "larp-trainer-menu.exe" if trainer and not mode else "larp-vice.exe"
-            check(result["runtime"] == expected, f"Unexpected runtime for {mode}")
-            check((result["pointer"], result["native"]) == (str(int(pointer)), str(int(native))),
-                  f"Unexpected menu switches for {mode}")
-    for enabled, radio, gain in [("on", "on", "0"), ("on", "off", "6"), ("off", "on", "-12"), ("on", "on", "12")]:
-        state.write_text(f"x\nexp_ds_speaker = {enabled}\nexp_ds_police_radio = {radio}\n"
-                         f"exp_ds_speaker_db = {gain}\n", encoding="ascii")
-        for mode in [(), ("-PrepareShaders",), ("-BenchRuns", "1")]:
-            result = json.loads(powershell(root, probe, *mode).splitlines()[-1])
-            expected = "larp-trainer-menu.exe" if trainer and not mode else "larp-vice.exe"
-            check(result["runtime"] == expected, f"Wrong speaker runtime for {mode}")
-            check(result["speaker"] == str(int(enabled == "on")), "Wrong speaker setting")
-            check(result["radio"] == str(int(enabled == radio == "on")), "Radio ignored speaker state")
-            check(result["gain"] == gain, "Wrong speaker gain")
-    if "shadow-fixes.ps1" in prefix:
-        check_shader_routes(root, probe)
+    save("launcher:vehicle_layout=default;launcher:hdr=on;launcher:hdr_paper_white=200;options:compile_threads=4")
+    route(hdr="1", white="200", threads="4")
+    save("launcher:hdr=off;launcher:speed_vignette=off")
+    route(speed="0", threads="4")
+    save("launcher:speed_vignette=on;launcher:aim_vignette=off;options:compile_threads=2")
+    route(aim="0", threads="2")
+    save("launcher:vehicle_layout=pattern2;launcher:hdr=on;launcher:speed_vignette=off")
+    route(layout="2", speed="0", aim="0", hdr="1", white="200", threads="2")
+    check(controls.read_bytes() == saved, "Changing launcher options rewrote controls.ini")
+    # With a sparse custom profile H and G are explicit edits, even though
+    # those are the defaults for Classic. Leave any unrelated bindings intact.
+    controls.write_text("profile = custom\nkeyboard_driving = 1\njump = J\n", encoding="ascii")
+    save("controls:headlights=H;controls:horn=G")
+    keys = controls.read_text("utf-8-sig").lower().splitlines()
+    for line in ["headlights = h", "horn = g", "jump = j"]:
+        check(keys.count(line) == 1, f"Sparse custom profile dropped {line}")
+    for key, invalid in (("vehicle_layout", "invalid"), ("exp_window_cull_order", "invalid"),
+                         ("exp_ds_speaker", "true"), ("exp_ds_police_radio", "2"), ("exp_ds_speaker_db", "18"),
+                         ("exp_indirect_draw_budget", "invalid"), ("exp_frame_pacing", "invalid"),
+                         ("exp_mvfg", "1"), ("exp_mvfg", "5")):
+        (root / "launcher.ini").write_text(f"x\n{key} = {invalid}\n", encoding="ascii")
+        powershell(root, probe, reject=True)
     probe.unlink()
 
 
-def exercise(package, stock, root, trainer):
-    bin_dir = root / "bin"
-    bin_dir.mkdir()
+def exercise(stock, companion, root):
+    binary = root / "bin"
+    binary.mkdir()
     for name in ("launcher2.ps1", "launcher-options.json", "logo.png"):
-        shutil.copyfile(stock / "bin" / name, bin_dir / name)
-    shutil.copytree(stock / "bin/shader-replace", bin_dir / "shader-replace")
-    (bin_dir / "larp.exe").touch()
+        shutil.copyfile(stock / "bin" / name, binary / name)
+    (binary / "larp.exe").touch()
     (root / "game_scarlett_master.exe").touch()
     (root / "game-dir.txt").write_text(str(root), encoding="utf-8-sig")
-    (root / "options.ini").write_text("xess_fg = off\n", encoding="ascii")
+    (root / "options.ini").write_text("xess_fg = off\npipeline_wait = full\n", encoding="ascii")
+    game = root / "data/7952987A/settings.ini"
+    game.parent.mkdir(parents=True)
+    game.write_text("[picture]\nframe_generator = fsr\nframe_generation = 2x\nresolution = 1920x1080\n",
+                    encoding="ascii")
     controls = root / "controls.ini"
     controls.write_text("profile = custom\nkeyboard_driving = 0\nheadlights = M\njump = J\n"
                         "horn = Mouse3\ncrouch = C\nflight_mouse = on\n", encoding="ascii")
-    (bin_dir / ".test-install").touch()
-    probe = bin_dir / "save_ui.ps1"
-    shutil.copyfile(Path(__file__).with_name("save_ui.ps1"), probe)
-    initial = snapshot(bin_dir)
+    initial = snapshot(binary)
     original_keys = controls.read_bytes()
-    with ZipFile(package) as archive:
-        archive.extractall(root)
-    theme = root / "vice-city" / "theme.ps1"
-    powershell(root, theme, "-ShortcutDirectory", str(root), *(["-Trainer"] if trainer else []))
-    check(controls.read_bytes() == original_keys, "Install changed existing bindings")
-    for name in ("larp-trainer-menu.exe", "trainer-launch.ps1", "trainer-ui.ps1", "vice-menu-input"):
-        check((bin_dir / name).exists() == trainer, f"Unexpected install state for {name}")
-    check((root / "LARP Vice City M3.lnk").exists(), "Missing M3 shortcut")
-    check((root / "LARP Vice City M3 Trainer.lnk").exists() == trainer, "Unexpected trainer shortcut state")
-    check_routes(root, trainer)
+    package = root / "vice-city"
+    package.mkdir()
+    for name in ("theme.ps1", "launcher2.ps1", "vice-launch.ps1", "save-manager.ps1",
+                 "save-manager-ui.ps1", "vice-logo.png", "vice-sunset.png", "vice-city.ico"):
+        shutil.copyfile(SOURCE / name, package / name)
+    shutil.copytree(stock / "bin/shader-replace", binary / "shader-replace")
+    initial = snapshot(binary)
+    assets = companion.parent
+    for folder in ("n8","shadow-fixes"):
+        shutil.copytree(assets / folder, package / folder)
+    shutil.copyfile(SOURCE / "shadow-fixes.ps1", package / "shadow-fixes.ps1")
+    shutil.copyfile(companion, package / "larp-vice.exe")
+    theme = package / "theme.ps1"
+    check_guard(root, binary / "launcher-options.json")
+    check_guard(root, binary / "launcher2.ps1")
+    powershell(root, theme, "-ShortcutDirectory", str(root))
+    link = root / "LARP Vice City N8.lnk"
+    check(link.is_file(), "Missing N8 shortcut")
+    check(controls.read_bytes() == original_keys, "Installation changed existing bindings")
+    check((binary / "larp-vice.exe").read_bytes() == companion.read_bytes(), "Wrong companion")
+    check_routes(root)
     saved = controls.read_bytes()
-    for folder in ("saves", "storage"):
-        path = root / "data" / "7952987A" / folder
-        path.mkdir(parents=True, exist_ok=True)
-        (path / "fixture").write_bytes(b"synthetic data")
-    ui = "trainer-ui.ps1" if trainer else "launcher2.ps1"
-    result = powershell(root, probe, "-Launcher", ui)
-    check("PASS" in result, result)
-    print(result.splitlines()[-1], flush=True)
-    archives = snapshot(root / "save-archives")
+    check_guard(root, binary / "launcher2.ps1", "-Restore")
     powershell(root, theme, "-Restore", "-ShortcutDirectory", str(root))
-    check(not list(root.glob("LARP Vice City M3*.lnk")), "Shortcut left behind")
-    check(archives == snapshot(root / "save-archives"), "Restore changed archives")
-    check(snapshot(bin_dir) == initial, "Restore did not put the stock files back")
+    check(not link.exists(), "Shortcut remained after restore")
+    check(snapshot(binary) == initial, "Restore did not put the stock files back")
     check(controls.read_bytes() == saved, "Restore changed saved bindings")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("zip", type=Path)
     parser.add_argument("stock", type=Path)
+    parser.add_argument("companion", type=Path)
     args = parser.parse_args()
-    with ZipFile(args.zip) as archive:
-        has_trainer = "vice-city/Trainer.cmd" in archive.namelist()
-        if not has_trainer:
-            check(not any(any(word in path.lower() for word in ("trainer", "vicehook", "vice-menu-input"))
-                          for path in archive.namelist()), "Unexpected plugin or trainer in standard ZIP")
-    for trainer in ((False, True) if has_trainer else (False,)):
-        with TemporaryDirectory(prefix="Vice City test ") as temp:
-            exercise(args.zip, args.stock, Path(temp), trainer)
-        print(f"PASS {'trainer' if trainer else 'standard'} install, UI saves, runtime routes, restore")
+    with TemporaryDirectory(prefix="Vice City test ") as temp:
+        exercise(args.stock, args.companion, Path(temp))
+    print("PASS install and restore guards, saved controls, independent and combined experiments, "
+          "pipeline budgets, runtime selection and stock restore")

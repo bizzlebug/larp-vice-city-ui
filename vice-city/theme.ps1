@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $bin = Join-Path (Split-Path $PSScriptRoot) 'bin'
 $file = Join-Path $bin 'launcher2.ps1'
 $backup = "$file.vice-original"
-$stock = '232926F35738317830AB36B0E3FB1CA8060C4D22FFE37FFCBA76F687DACFC640'
+$stock = '70C18AE9B09A7BB2F0A32D9EDDFB4DB4DE5E7E67085D74E3268982334D67D873'
 $current = (Get-FileHash -LiteralPath $file).Hash
 $helpers = 'vice-city.ico','vice-launch.ps1','larp-vice.exe','save-manager.ps1','save-manager-ui.ps1'
 function Set-ViceShortcut([string]$Name,[string]$ScriptFile) {
@@ -18,7 +18,7 @@ function Set-ViceShortcut([string]$Name,[string]$ScriptFile) {
         $parameters = '-NoProfile -ExecutionPolicy Bypass -STA -File "' + (Join-Path $bin $ScriptFile) + '"'
         $icon = Join-Path $bin 'vice-city.ico'
         $homeDir = Split-Path $bin
-        $label = "$Name (Vice City UI 1.5.7)"
+        $label = "$Name (Vice City UI 1.5.8)"
         $available = $null
         foreach ($i in 1..50) {
             $suffix = if ($i -eq 1) { '' } else { " ($i)" }
@@ -47,7 +47,7 @@ function Set-ViceShortcut([string]$Name,[string]$ScriptFile) {
     } catch { Write-Warning "Shortcut $Name could not be updated. Use the launcher command file. $_" }
 }
 function Update-ViceShortcuts {
-    Set-ViceShortcut 'LARP Vice City M3' 'launcher2.ps1'
+    Set-ViceShortcut 'LARP Vice City N8' 'launcher2.ps1'
 }
 if ($Restore) {
     if ((Get-FileHash -LiteralPath $backup).Hash -ne $stock -or $current -ne (Get-Content -LiteralPath "$backup.hash" -Raw).Trim()) {
@@ -68,11 +68,11 @@ if ($Restore) {
     Write-Output 'Original launcher restored.'
     return
 }
-# The 4.7.3 controls editor depends on the matching Classic and Modern layouts.
+# The 4.7.4 controls editor depends on the matching Classic and Modern layouts.
 if ((Get-FileHash -LiteralPath (Join-Path $bin 'launcher-options.json')).Hash -ne '81104ED4E0DDB9AFEF59BDC450F79EE347F91FD2DC9951E6251A86BB0D27AB17') {
-    throw 'Install the original AMD 4.7.3 Windows package first.'
+    throw 'Install the original AMD 4.7.4 Windows package first.'
 }
-if ($current -ne $stock) { throw 'Requires the unmodified Windows AMD 4.7.3 launcher.' }
+if ($current -ne $stock) { throw 'Requires the unmodified Windows AMD 4.7.4 launcher.' }
 if ((Test-Path -LiteralPath $backup) -and (Get-FileHash -LiteralPath $backup).Hash -ne $stock) { throw 'Unexpected backup file.' }
 $content = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'launcher2.ps1'))
 foreach ($asset in 'vice-logo.png','vice-sunset.png') {

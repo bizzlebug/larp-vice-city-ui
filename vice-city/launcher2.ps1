@@ -1,4 +1,4 @@
-﻿# Modified 2026-12-13: Vice City theme and keyboard editor. GPL-3.0. Based on iceboerg00/larp-amd amd-4.7.3.
+﻿# Modified 2026-12-13: Vice City theme and keyboard editor. GPL-3.0. Based on iceboerg00/larp-amd amd-4.7.4.
 # The new launcher window (WPF, Windows PowerShell 5.1): the Play page, the benchmark, every option of the
 # in-game menu (F10), the keys, the fixes of options.ini and the tools, with a search over all options.
 # The options and their values come from launcher-options.json beside this file, made from the game's
@@ -141,7 +141,7 @@ try {
 } catch { }
 $cpu = try { Get-CimInstance Win32_Processor | Select-Object -First 1 } catch { $null }
 $ram = try { [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB) } catch { 0 }
-# AMD 4.7.3 only warns when the page file cannot grow and commit capacity is low.
+# AMD 4.7.4 only warns when the page file cannot grow and commit capacity is low.
 $commitGb = try { [math]::Round((Get-CimInstance Win32_OperatingSystem).TotalVirtualMemorySize / 1MB) } catch { 0 }
 $pageFixed = $false
 try {
@@ -185,7 +185,7 @@ $expTab = [pscustomobject]@{
     sections = @(
         [pscustomobject]@{
             name='Performance'; rows=@(
-                (Camera-Option 'exp_balanced' 'M3 performance profile' 'Tested on Ryzen 7 9800X3D and RX 9070 XT. Keeps graphics settings unchanged. Turn off to use normal scheduling. Advanced switches can override this profile. Restart the game to apply.' 'on')
+                (Camera-Option 'exp_balanced' 'N8 performance profile' 'Tested on Ryzen 7 9800X3D and RX 9070 XT. Keeps graphics settings unchanged. Turn off to use normal scheduling. Advanced switches can override this profile. Restart the game to apply.' 'on')
             )
         }
         [pscustomobject]@{
@@ -208,7 +208,7 @@ $expTab = [pscustomobject]@{
         }
         [pscustomobject]@{
             name='Audio'; rows=@(
-                (Camera-Option 'exp_audio_offload' 'Asynchronous audio processing' 'Try this for crackling during traffic or radio playback. Moves decoding and reverb to worker threads. Turn on to adjust the defaults.' 'off')
+                (Camera-Option 'exp_audio_offload' 'Asynchronous audio processing' 'Try this for crackling during traffic or radio playback. Moves decoding and reverb to worker threads. Turn on to adjust the defaults.' 'on')
                 [pscustomobject]@{
                     src='launcher'; k='exp_apu_threads'; l='Audio decoding threads'
                     a='Workers for Opus decoding and sample rate conversion. Start with 4.'
@@ -229,9 +229,8 @@ $expTab = [pscustomobject]@{
         }
         [pscustomobject]@{
             name='Rendering'; rows=@(
-                (Camera-Option 'exp_ray_guard' 'Ray tracing input checks' 'Skip invalid rays in three shaders linked to GPU hangs. Experimental. Requires stock 4.7.3 shader replacements. Switching may reload pipelines.' 'off')
-                (Camera-Option 'exp_window_cull_order' 'Night window flicker fix' 'Keep building windows lit consistently at night. Compare the same skyline while slowly moving the camera.' 'off')
-                (Camera-Option 'exp_indirect_draw_budget' 'Pipeline stutter reduction' 'Limit waits for eligible draws while driving. Uses your Pipeline wait value, or 8 ms if set to Full. A new object may appear a frame late.' 'off')
+                (Camera-Option 'exp_window_cull_order' 'Night window flicker fix' 'Keep building windows lit consistently at night. Compare the same skyline while slowly moving the camera.' 'on')
+                (Camera-Option 'exp_indirect_draw_budget' 'Pipeline stutter reduction' 'Limit waits for eligible draws while driving. Uses your Pipeline wait value, including Full. A new object may appear a frame late.' 'on')
             )
         }
         [pscustomobject]@{
@@ -249,7 +248,7 @@ $expTab = [pscustomobject]@{
 }
 # Only master controls count as experiments. Keep the tuning values on reset.
 $expPRs = @{
-    exp_menu_pointer=1189; exp_native_settings=1189; exp_ds_speaker=1174; exp_audio_offload=1161; exp_ray_guard=1150
+    exp_menu_pointer=1189; exp_native_settings=1189; exp_ds_speaker=1174; exp_audio_offload=1161
     exp_window_cull_order=1127; exp_indirect_draw_budget=1126; exp_frame_pacing=1103; exp_mvfg=1102
 }
 $expRows = @($expTab.sections | ForEach-Object { $_.rows } | Where-Object { $expPRs.ContainsKey($_.k) })
@@ -264,7 +263,7 @@ $graphicsTab.sections = @(
     [pscustomobject]@{
         name='World'
         rows=@(
-            Camera-Option 'weather_fix' 'Dynamic weather fix' 'Restore changing weather and seasonal cycles if the weather gets stuck. Uses the built-in 4.7.3 fix on supported game builds.' 'off'
+            Camera-Option 'weather_fix' 'Dynamic weather fix' 'Restore changing weather and seasonal cycles if the weather gets stuck. Uses the built-in 4.7.4 fix on supported game builds.' 'off'
         )
     }
     [pscustomobject]@{
@@ -275,7 +274,7 @@ $graphicsTab.sections = @(
         )
     }
 ) + $graphicsTab.sections
-# Companion menu shortcuts are separate from the gameplay bindings in 4.7.3.
+# Companion menu shortcuts are separate from the gameplay bindings in 4.7.4.
 $classicKeys = @{
     keyboard_driving = '1'; vehicle_action = 'none'; flight_mouse = 'off'
     menu_back = 'ESC'; menu_prev_tab = 'Q'; menu_next_tab = 'E'
@@ -783,7 +782,7 @@ function Keys-Of([string]$v) { @($v -split ',' | ForEach-Object { $_.Trim().ToUp
           <Button x:Name="CapClose" Style="{StaticResource Cap}" Content="&#x2715;" ToolTip="Close"/>
         </StackPanel>
         <Image x:Name="LogoSmall" Source="{StaticResource Mark}" Width="16" Height="16" Margin="12,0,0,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-        <TextBlock Text="LARP AMD   /   Vice City UI 1.5.7 M3" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+        <TextBlock Text="LARP AMD   /   Vice City UI 1.5.8 N8" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
       </DockPanel>
     </Border>
     <Grid Grid.Row="1">

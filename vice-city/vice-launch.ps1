@@ -130,13 +130,14 @@ $mine.exp_native_settings = 'off'
 $mine.exp_ds_speaker = 'off'
 $mine.exp_ds_police_radio = 'off'
 $mine.exp_ds_speaker_db = '0'
-$mine.exp_audio_offload = 'off'
-$mine.exp_ray_guard = 'off'
+$mine.exp_audio_offload = 'on'
 $mine.exp_apu_threads = '4'
 $mine.exp_dsp_threads = '2'
 $mine.exp_audio_buffer = '60'
 $mine.weather_fix = $null
 foreach ($key in $experiments) { $mine[$key] = 'off' }
+$mine.exp_window_cull_order = 'on'
+$mine.exp_indirect_draw_budget = 'on'
 $own = Join-Path $here 'launcher.ini'
 if (Test-Path $own) {
     foreach ($line in @(Get-Content $own | Select-Object -Skip 1)) {
@@ -160,7 +161,6 @@ $choices = @{
     exp_ds_police_radio = 'off','on'
     exp_ds_speaker_db = '-12','0','6','12'
     exp_audio_offload = 'off','on'
-    exp_ray_guard = 'off','on'
     exp_apu_threads = '1','2','4','6','8'
     exp_dsp_threads = '1','2','3','4'
     exp_audio_buffer = '20','40','60','80','100','120'
@@ -280,7 +280,7 @@ if ($opt['shader_replace'] -eq 'off') { $none = Join-Path $bin 'shader-replace-n
 
 # The companion supplies menu keys, layout handling and native PlayStation prompt tracking.
 $runtime = Join-Path $bin 'larp-vice.exe'
-if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Reinstall the full Vice City UI 1.5.7 package.' }
+if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Reinstall the full Vice City UI 1.5.8 package.' }
 if ($mine['hdr'] -eq 'on') { $env:LARP_HDR = '1'; if ($mine['hdr_paper_white'] -ne 'default') { $env:LARP_HDR_PAPER_WHITE = $mine['hdr_paper_white'] } }
 if ($mine.vehicle_layout -eq 'pattern2') { $env:LARP_VEHICLE_LAYOUT = '2' }
 if ($mine.speed_vignette -eq 'off') { $env:LARP_SPEED_VIGNETTE = '0' }
@@ -295,7 +295,8 @@ if ($mine.exp_balanced -eq 'on') {
     $env:LARP_X3D_PIPELINES = '1'
     $env:LARP_SEND_AS_PREPARED = '1'
     $env:LARP_SEND_AS_PREPARED_PARTS = '3'
-    $env:LARP_SEND_AS_PREPARED_MIN_WEIGHT = '512'
+    $env:LARP_SEND_AS_PREPARED_MIN_WEIGHT = '256'
+    $env:LARP_PIPELINE_WORKERS = '8'
     $env:LARP_RECORD_SPREAD = '1'
     $env:LARP_THIN_THREADS = '8'
     if ($opt.record_priority -eq 'on') { $env:LARP_RECORD_PRIORITY = 'off' }
@@ -320,6 +321,7 @@ if ($mine.exp_audio_offload -eq 'on') {
     $env:LARP_AUDIO_BUFFER_MS = $mine.exp_audio_buffer
     $selected += "LARP_AUDIO_OFFLOAD=1 LARP_APU_THREADS=$env:LARP_APU_THREADS LARP_DSP_THREADS=$env:LARP_DSP_THREADS LARP_AUDIO_BUFFER_MS=$env:LARP_AUDIO_BUFFER_MS"
 }
+else { $env:LARP_AUDIO_OFFLOAD = '0' }
 if ($env:LARP_AUDIO_DIAG -eq '1') {
     # Diagnostics are info events. Some parent shells set RUST_LOG=warn.
     # Honour an explicit Advanced LOG filter over the diagnostic default.
@@ -329,18 +331,12 @@ if ($env:LARP_AUDIO_DIAG -eq '1') {
 foreach ($key in $experiments) {
     $envName = 'LARP_' + $key.ToUpperInvariant()
     if ($mine[$key] -eq 'off') {
-        Remove-Item -LiteralPath "Env:$envName" -ErrorAction SilentlyContinue
+        Set-Item -LiteralPath "Env:$envName" -Value 0
         continue
     }
     $setting = if ($key -eq 'exp_mvfg') { $mine[$key] } else { '1' }
     Set-Item -LiteralPath "Env:$envName" -Value $setting
     $selected += "$envName=$setting"
-}
-if ($mine.exp_indirect_draw_budget -eq 'on') {
-    if ($env:LARP_PIPELINE_WAIT_MS -notmatch '^[1-9][0-9]*$') { $env:LARP_PIPELINE_WAIT_MS = '8' }
-    # Keep full waits on GPU work that writes data for the next draw.
-    Remove-Item -LiteralPath 'Env:LARP_INDIRECT_WAIT' -ErrorAction SilentlyContinue
-    $selected += "LARP_PIPELINE_WAIT_MS=$env:LARP_PIPELINE_WAIT_MS"
 }
 if ($useMvfg) {
     foreach ($other in 'XESS_FG','FSR_FG_PROXY','FRAME_GENERATOR','FRAME_GENERATION') {
@@ -359,27 +355,13 @@ $env:LARP_DS_SPEAKER_GAIN_DB = $mine.exp_ds_speaker_db
 if ($env:LARP_DS_SPEAKER -eq '1') {
     $selected += "DualSense speaker #1174 ($env:LARP_DS_SPEAKER_GAIN_DB dB, police radio $($mine.exp_ds_police_radio))"
 }
-# The ray guard uses the selected runtime's built-in shader directory override.
-if ($mine.exp_ray_guard -eq 'on') {
-    if ($opt.shader_replace -eq 'off' -or $env:LARP_SHADER_REPLACE) {
-        throw 'Ray tracing input checks require stock shader replacements. Enable shader_replace and remove custom SHADER_REPLACE overrides, or turn the experiment off.'
-    }
-    $guardScript = Join-Path $here 'vice-city\ray-guard.ps1'
-    if (!(Test-Path -LiteralPath $guardScript -PathType Leaf)) { throw 'Missing vice-city\ray-guard.ps1. Reinstall the full Vice City UI package.' }
-    $env:LARP_SHADER_REPLACE = & $guardScript -InstallRoot $here
-    $selected += 'Ray guard #1150 (3 shaders)'
-}
-# Merge the corrected shadow programs with stock or ray-guard shaders.
-# Disabled replacements and explicit user paths take precedence.
-$shadowDir = Join-Path $here 'vice-city\shadow-fixes'
-if ($opt.shader_replace -ne 'off' -and (!$env:LARP_SHADER_REPLACE -or $mine.exp_ray_guard -eq 'on') -and
-    (Test-Path -LiteralPath $shadowDir -PathType Container)) {
-    $env:LARP_SHADER_REPLACE = & (Join-Path $here 'vice-city\shadow-fixes.ps1') -InstallRoot $here -RayGuardDirectory $env:LARP_SHADER_REPLACE
-    Write-Host 'Shadow fixes #1266 active (7 shaders)'
+if ($opt.shader_replace -ne 'off' -and !$env:LARP_SHADER_REPLACE) {
+    $env:LARP_SHADER_REPLACE = & (Join-Path $here 'vice-city\shadow-fixes.ps1') -InstallRoot $here -N8:($mine.exp_balanced -eq 'on')
+    Write-Host "Shader directory: $env:LARP_SHADER_REPLACE"
 }
 $experimentLog = if ($selected.Count) { $selected -join ' ' } else { 'all off' }
 $dredLog = if ($env:LARP_D3D12_DRED -and $env:LARP_D3D12_DRED.Trim() -notin '0','off','false','') { 'on' } else { 'off' }
-Write-Host "Vice City UI 1.5.7 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+Write-Host "Vice City UI 1.5.8 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
 Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE | Vehicle layout: $($mine.vehicle_layout)"
 # A benchmark that starts by itself: the runs, one route or all, and fixed settings where asked for (they fix
 # the options for this run only; settings.ini stays as it is).
@@ -408,7 +390,7 @@ try {
         "windows:  $($os.Caption) $($os.Version) (build $($os.BuildNumber))"
         "console:  Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
         "options:  " + (($opt.Keys | Sort-Object | ForEach-Object { "$_=$($opt[$_])" }) -join ' ')
-        "Vice City UI 1.5.7 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+        "Vice City UI 1.5.8 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
     )
     Set-Content -Path (Join-Path $logs 'system.log') -Value $sys -Encoding utf8
 } catch { }

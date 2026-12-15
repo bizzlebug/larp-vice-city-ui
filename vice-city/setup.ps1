@@ -23,27 +23,34 @@ $required = @(
     'shadow-fixes\eae3498e6553afa8.compute.dxil',
     'Install.cmd','setup.ps1','theme.ps1','launcher2.ps1','vice-launch.ps1',
     'save-manager.ps1','save-manager-ui.ps1','larp-vice.exe','vice-city.ico',
-    'vice-logo.png','vice-sunset.png','ray-guard.ps1','ray-guard\manifest.json',
-    'ray-guard\3592426e3e9142d8.compute.dxil','ray-guard\6d7fe7745ab9c6d8.compute.dxil',
-    'ray-guard\b58eb3ca6ee46427.compute.dxil','LICENSE.txt','README.md'
+    'vice-logo.png','vice-sunset.png',
+    'n8\0908c3a85098c08c.compute.dxil',
+    'n8\2dc364df5d3278b8.compute.dxil',
+    'n8\940c2635dc1312f4.compute.dxil',
+    'n8\34fb51b8a0312e82.compute.dxil',
+    'n8\a25ed0e3d4d521ba.compute.dxil',
+    'n8\b1317a69b11072be.compute.dxil',
+    'n8\eae3498e6553afa8.compute.dxil',
+    'n8\f0c91b4d2578f5bf.compute.dxil',
+    'LICENSE.txt','README.md'
 )
 $parameters = @{ NoShortcut = $NoShortcut; ShortcutDirectory = $ShortcutDirectory }
 function Get-Problem([string]$Root) {
     if (!(Test-Path -LiteralPath (Join-Path $Root 'launcher.cmd') -PathType Leaf)) {
-        return 'Select the LARP AMD 4.7.3 folder containing launcher.cmd and bin.'
+        return 'Select the LARP AMD 4.7.4 folder containing launcher.cmd and bin.'
     }
     $bin = Join-Path $Root 'bin'
     foreach ($name in 'larp.exe','launcher2.ps1','launcher-options.json') {
         if (!(Test-Path -LiteralPath (Join-Path $bin $name) -PathType Leaf)) {
-            return "Missing bin\$name. Extract the full AMD 4.7.3 Windows release first."
+            return "Missing bin\$name. Extract the full AMD 4.7.4 Windows release first."
         }
     }
     if (Test-Path -LiteralPath (Join-Path $bin 'launcher2.ps1.vice-original')) {
         return 'Vice City UI is already installed. Restore the earlier theme with its own theme.ps1 -Restore before upgrading.'
     }
-    if ((Get-FileHash -LiteralPath (Join-Path $bin 'launcher2.ps1')).Hash -ne '232926F35738317830AB36B0E3FB1CA8060C4D22FFE37FFCBA76F687DACFC640' -or
+    if ((Get-FileHash -LiteralPath (Join-Path $bin 'launcher2.ps1')).Hash -ne '70C18AE9B09A7BB2F0A32D9EDDFB4DB4DE5E7E67085D74E3268982334D67D873' -or
         (Get-FileHash -LiteralPath (Join-Path $bin 'launcher-options.json')).Hash -ne '81104ED4E0DDB9AFEF59BDC450F79EE347F91FD2DC9951E6251A86BB0D27AB17') {
-        return 'The launcher files do not match stock LARP AMD 4.7.3. Restore the previous theme or select a clean installation.'
+        return 'The launcher files do not match stock LARP AMD 4.7.4. Restore the previous theme or select a clean installation.'
     }
 }
 function Find-Installations {
@@ -72,10 +79,10 @@ function Select-Installation {
     Add-Type -AssemblyName System.Windows.Forms
     [System.Windows.Forms.Application]::EnableVisualStyles()
     $choices = @(Find-Installations)
-    $title = 'Vice City UI 1.5.7   |   Build M3'
+    $title = 'Vice City UI 1.5.8   |   Build N8'
     $picker = New-Object System.Windows.Forms.FolderBrowserDialog
     $picker.ShowNewFolderButton = $false
-    $picker.Description = 'Choose your LARP AMD 4.7.3 folder containing launcher.cmd and bin.'
+    $picker.Description = 'Choose your LARP AMD 4.7.4 folder containing launcher.cmd and bin.'
     try {
         $candidate = $null
         if ($choices.Count -eq 1) { $candidate = $choices[0] }
