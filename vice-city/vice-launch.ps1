@@ -127,6 +127,9 @@ $experiments = 'exp_window_cull_order','exp_indirect_draw_budget','exp_frame_pac
 $mine.exp_balanced = 'on'
 $mine.exp_menu_pointer = 'off'
 $mine.exp_native_settings = 'off'
+$mine.exp_latency = 'default'
+$mine.exp_leonida = 'off'
+$mine.exp_spotify = 'off'
 $mine.exp_ds_speaker = 'off'
 $mine.exp_ds_police_radio = 'off'
 $mine.exp_ds_speaker_db = '0'
@@ -157,6 +160,9 @@ $choices = @{
     exp_balanced = 'off','on'
     exp_menu_pointer = 'off','on'
     exp_native_settings = 'off','on'
+    exp_latency = 'default','proxy','amd','xell'
+    exp_leonida = 'off','on'
+    exp_spotify = 'off','on'
     exp_ds_speaker = 'off','on'
     exp_ds_police_radio = 'off','on'
     exp_ds_speaker_db = '-12','0','6','12'
@@ -176,6 +182,11 @@ if ($BenchRuns -gt 0 -and $BenchFixed) {
     # The fixed benchmark promises a run without generated frames.
     $mine.exp_mvfg = 'off'
     $mine.exp_frame_pacing = 'off'
+}
+if ($BenchFixed -or $PrepareShaders) { $mine.exp_latency = 'default' }
+if ($mine.exp_latency -ne 'default') {
+    if ($mine.exp_mvfg -ne 'off') { throw 'Disable MVFG before selecting a low latency profile.' }
+    $opt.xess_fg = if ($mine.exp_latency -eq 'xell') { '2' } else { 'off' }
 }
 $useMvfg = $mine.exp_mvfg -ne 'off'
 if ($mine.vehicle_layout -notin 'default', 'pattern2') { throw "${own}: vehicle_layout must be default or pattern2." }
@@ -280,7 +291,7 @@ if ($opt['shader_replace'] -eq 'off') { $none = Join-Path $bin 'shader-replace-n
 
 # The companion supplies menu keys, layout handling and native PlayStation prompt tracking.
 $runtime = Join-Path $bin 'larp-vice.exe'
-if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Reinstall the full Vice City UI 1.5.8 package.' }
+if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Restore your existing 1.5.8 standard installation.' }
 if ($mine['hdr'] -eq 'on') { $env:LARP_HDR = '1'; if ($mine['hdr_paper_white'] -ne 'default') { $env:LARP_HDR_PAPER_WHITE = $mine['hdr_paper_white'] } }
 if ($mine.vehicle_layout -eq 'pattern2') { $env:LARP_VEHICLE_LAYOUT = '2' }
 if ($mine.speed_vignette -eq 'off') { $env:LARP_SPEED_VIGNETTE = '0' }
@@ -343,6 +354,26 @@ if ($useMvfg) {
         Remove-Item -LiteralPath "Env:LARP_$other" -ErrorAction SilentlyContinue
     }
 }
+if ($mine.exp_latency -ne 'default') {
+    foreach ($other in 'XESS_FG','FSR_FG_PROXY','FSR_FG_VERSION','FRAME_GENERATOR','FRAME_GENERATION','ANTILAG2') {
+        Remove-Item -LiteralPath "Env:LARP_$other" -ErrorAction SilentlyContinue
+    }
+    $env:LARP_FRAME_GENERATION = '2x'
+    $env:LARP_ANTILAG2 = '0'
+    if ($mine.exp_latency -eq 'xell') {
+        if (!$xess) { throw 'Intel runtime unavailable. Select Use saved settings or retry the download.' }
+        $env:LARP_FRAME_GENERATOR = 'xess'
+        $env:LARP_XESS_FG = '2'
+        $env:LARP_XESS_PATH = Join-Path $bin 'xess'
+        $selected += 'XeLL with XeSS FG 2x requested'
+    } else {
+        $env:LARP_FRAME_GENERATOR = 'fsr'
+        $env:LARP_FSR_FG_PROXY = '1'
+        $env:LARP_FSR_FG_VERSION = '3.1'
+        if ($mine.exp_latency -eq 'amd') { $env:LARP_ANTILAG2 = '1' }
+        $selected += "AMD swap chain FSR 3.1 2x, Anti-Lag 2 requested=$env:LARP_ANTILAG2"
+    }
+}
 # These switches are independent. Reset them explicitly even with Advanced overrides.
 $env:LARP_MENU_POINTER = if ($mine.exp_menu_pointer -eq 'on') { '1' } else { '0' }
 $env:LARP_NATIVE_SETTINGS = if ($mine.exp_native_settings -eq 'on') { '1' } else { '0' }
@@ -361,7 +392,7 @@ if ($opt.shader_replace -ne 'off' -and !$env:LARP_SHADER_REPLACE) {
 }
 $experimentLog = if ($selected.Count) { $selected -join ' ' } else { 'all off' }
 $dredLog = if ($env:LARP_D3D12_DRED -and $env:LARP_D3D12_DRED.Trim() -notin '0','off','false','') { 'on' } else { 'off' }
-Write-Host "Vice City UI 1.5.8 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+Write-Host "Vice City UI 1.5.9 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
 Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE | Vehicle layout: $($mine.vehicle_layout)"
 # A benchmark that starts by itself: the runs, one route or all, and fixed settings where asked for (they fix
 # the options for this run only; settings.ini stays as it is).
@@ -390,7 +421,7 @@ try {
         "windows:  $($os.Caption) $($os.Version) (build $($os.BuildNumber))"
         "console:  Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
         "options:  " + (($opt.Keys | Sort-Object | ForEach-Object { "$_=$($opt[$_])" }) -join ' ')
-        "Vice City UI 1.5.8 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+        "Vice City UI 1.5.9 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
     )
     Set-Content -Path (Join-Path $logs 'system.log') -Value $sys -Encoding utf8
 } catch { }
@@ -409,6 +440,146 @@ if ($SeriesS) {
     } catch { }
 }
 Set-Location $here
+function Enable-ViceSpotify {
+    param([string]$Root)
+    $hash = '3d821b7e798a02c971b8798887cbe33c0ecec3f03d0296a5dc7cf91cbc7a8104'
+    $folder = Join-Path $Root 'bin\mods'
+    $asi = Join-Path $folder 'vi_radio.asi'
+    $cfg = Join-Path $folder 'vi_radio.toml'
+    $store = Join-Path $Root 'vice-city\spotify'
+    $cached = Join-Path $store 'vi_radio-0.3.3-rc.1.cache'
+    foreach ($dir in @("$Root\mods",$folder,"$env:LOCALAPPDATA\larp\mods")) {
+        if (!(Test-Path -LiteralPath $dir)) { continue }
+        if ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Spotify cannot isolate linked mods folder $dir" }
+        foreach ($file in Get-ChildItem -LiteralPath $dir -Force -File -ErrorAction Stop) {
+            if ($file.Extension -in '.dll','.asi' -and $file.FullName -ne $asi) {
+                throw "Spotify would enable another plugin ($($file.Name)). Use a clean standard installation or turn Spotify off."
+            }
+        }
+    }
+    if (Test-Path -LiteralPath $asi) { throw "Existing vi_radio.asi. Close the other game or move the existing mod before enabling Spotify." }
+    [void][IO.Directory]::CreateDirectory($store)
+    [void][IO.Directory]::CreateDirectory($folder)
+    if (!(Test-Path -LiteralPath $cached)) {
+        $tmp = "$cached.$([guid]::NewGuid()).tmp"
+        try {
+            Write-Host 'Downloading Spotify Radio v0.3.3-rc.1 from c4k3ss on GitHub...'
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/c4k3ss/GTA-VI-Spotify-Radio/releases/download/v0.3.3-rc.1/vi_radio.asi' -OutFile $tmp -TimeoutSec 90 -ErrorAction Stop
+            if ((Get-FileHash -LiteralPath $tmp).Hash -ne $hash) { throw 'Spotify Radio download checksum mismatch.' }
+            [IO.File]::Move($tmp,$cached)
+        } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp } }
+    }
+    if ((Get-FileHash -LiteralPath $cached).Hash -ne $hash) { throw "Spotify Radio checksum mismatch. Remove $cached to download again." }
+    if (!(Test-Path -LiteralPath $cfg)) {
+        [IO.File]::WriteAllLines($cfg,@('auto_update = off','auto_update_rc = off'),[Text.Encoding]::ASCII)
+    }
+    foreach ($key in 'auto_update','auto_update_rc') {
+        $entries = @(Get-Content -LiteralPath $cfg | Where-Object { $_ -match "^\s*$key\s*=" })
+        if ($entries.Count -ne 1 -or $entries[0] -notmatch "^\s*$key\s*=\s*off\s*$") { throw "Set $key = off in $cfg for the pinned Spotify version." }
+    }
+    [IO.File]::WriteAllText($marker,'1.5.9')
+    [IO.File]::Copy($cached,$asi,$false)
+    if ((Get-FileHash -LiteralPath $asi).Hash -ne $hash) { throw 'Installed Spotify Radio checksum mismatch.' }
+    $env:LARP_NO_MODS = '0'
+    Write-Host 'Spotify Radio v0.3.3-rc.1 verified for this session.'
+    return $asi
+}
+
+$ErrorActionPreference='Stop'
+$radioRoot=Split-Path -Parent $PSScriptRoot
+$marker = Join-Path $radioRoot 'vice-city\spotify\managed.txt'
+$existing = Join-Path $radioRoot 'bin\mods\vi_radio.asi'
+if ((Test-Path -LiteralPath $marker) -and (Test-Path -LiteralPath $existing)) {
+    if ((Get-FileHash -LiteralPath $existing).Hash -eq '3d821b7e798a02c971b8798887cbe33c0ecec3f03d0296a5dc7cf91cbc7a8104') {
+        Remove-Item -LiteralPath $existing -ErrorAction Stop
+    } else { throw 'Spotify plugin changed outside the launcher. Inspect bin\mods\vi_radio.asi before continuing.' }
+}
+if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker }
+
+$mapHashes = [ordered]@{
+    'ViceHook.dll'='cff9d6d2a8a3e9999db6e93fe8c7d5f8e27f4dbb9f1ccacd666eaac42fa960bf'
+    # LARP loads alphabetically. The ASI checks for ViceHook in DllMain and cannot initialise first.
+    'Z_LeonidaNativeMap.asi'='1daf027f5e9461b1c19fdbda679b9f723f8bdc883352bf53751856cb84d897c7'
+}
+$mapStore = Join-Path $here 'vice-city\leonida-1.18'
+$mapFolder = Join-Path $bin 'mods'
+$mapFlag = Join-Path $mapStore 'session.txt'
+function Clear-LeonidaSession {
+    if (!(Test-Path -LiteralPath $mapFlag)) { return }
+    foreach ($fileName in $mapHashes.Keys) {
+        $path = Join-Path $mapFolder $fileName
+        if (Test-Path -LiteralPath $path) {
+            if ((Get-FileHash -LiteralPath $path).Hash -ne $mapHashes[$fileName]) { throw "Changed plugin at $path. Inspect it before restarting." }
+            Remove-Item -LiteralPath $path -ErrorAction Stop
+        }
+    }
+    Remove-Item -LiteralPath $mapFlag -ErrorAction Stop
+}
+function Get-LeonidaArchive($name,$url,$sha) {
+    $file = Join-Path $mapStore "$name.zip"
+    if (!(Test-Path -LiteralPath $file)) {
+        $tmp="$file.$([guid]::NewGuid()).part"
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $tmp -TimeoutSec 90 -ErrorAction Stop
+            if ((Get-FileHash -LiteralPath $tmp).Hash -ne $sha) { throw "Invalid $name download" }
+            [IO.File]::Move($tmp,$file)
+        } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp } }
+    }
+    if ((Get-FileHash -LiteralPath $file).Hash -ne $sha) { throw "Invalid $file. Remove it to retry." }
+    return $file
+}
+function Enable-Leonida {
+    foreach ($dir in @("$here\mods",$mapFolder,"$env:LOCALAPPDATA\larp\mods")) {
+        if (!(Test-Path -LiteralPath $dir)) { continue }
+        if ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked mods folder $dir" }
+        foreach ($f in Get-ChildItem -LiteralPath $dir -Force -File -ErrorAction Stop) {
+            if ($f.Extension -in '.dll','.asi' -and $f.FullName -ne $radioFile) { throw "Map tracker would load another plugin ($($f.Name)). Use a clean folder or disable the map." }
+        }
+    }
+    [void][IO.Directory]::CreateDirectory($mapStore)
+    [void][IO.Directory]::CreateDirectory($mapFolder)
+    $assets = Join-Path $mapFolder 'LeonidaMap'
+    $owned = Join-Path $mapStore 'installed.txt'
+    if ((Test-Path -LiteralPath $assets) -and !(Test-Path -LiteralPath $owned)) { throw "Existing map data at $assets. Back it up and move it before enabling." }
+    $zip = Get-LeonidaArchive map 'https://github.com/dimouch-design/Leonida-Map-Tracker/releases/download/v1.18/Leonida-Map-Tracker-1.18.zip' '8cef3b87a9e308d6df366f751c1d698dc59af408c181a9902fa20bba6955b315'
+    $hook = Get-LeonidaArchive hook 'https://github.com/0x000NULL/vicehook/releases/download/v0.10.0/ViceHook-0.10.0-windows-x64.zip' '47d0497a4c0b91bc5a308233564d52d322ee87d133654d9b31c215002b097b1e'
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    foreach ($archive in @($hook,$zip)) {
+        $z = [IO.Compression.ZipFile]::OpenRead($archive)
+        try {
+            $entryName = if ($archive -eq $hook) { 'bin/ViceHook.dll' } else { 'Leonida-Map-Tracker-1.18/mods/LeonidaNativeMap.asi' }
+            $entry=$z.GetEntry($entryName)
+            $payloadName=if ($archive -eq $hook) { 'ViceHook.dll' } else { 'Z_LeonidaNativeMap.asi' }
+            $payload=Join-Path $mapStore ($payloadName+'.cache')
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry,$payload,$true)
+            if ((Get-FileHash -LiteralPath $payload).Hash -ne $mapHashes[$payloadName]) { throw 'Unexpected tracker file' }
+            if ($archive -eq $zip -and !(Test-Path -LiteralPath $assets)) {
+                $stage=Join-Path $mapStore ([guid]::NewGuid().ToString())
+                [void][IO.Directory]::CreateDirectory($stage)
+                foreach ($entryFile in $z.Entries) {
+                    if (!$entryFile.FullName.StartsWith("Leonida-Map-Tracker-1.18/mods/LeonidaMap/") -or !$entryFile.Name) { continue }
+                    $to=[IO.Path]::GetFullPath((Join-Path $stage $entryFile.FullName))
+                    if (!$to.StartsWith([IO.Path]::GetFullPath($stage)+"\",[StringComparison]::OrdinalIgnoreCase)) { throw "Invalid map path" }
+                    [void][IO.Directory]::CreateDirectory((Split-Path $to))
+                    [IO.Compression.ZipFileExtensions]::ExtractToFile($entryFile,$to,$false)
+                }
+                [IO.Directory]::Move((Join-Path $stage 'Leonida-Map-Tracker-1.18\mods\LeonidaMap'),$assets)
+                [IO.File]::WriteAllText($owned,'1.18')
+            }
+        } finally { $z.Dispose() }
+    }
+    [IO.File]::WriteAllText($mapFlag,'1.18')
+    foreach ($name in $mapHashes.Keys) {
+        [IO.File]::Copy((Join-Path $mapStore "$name.cache"),(Join-Path $mapFolder $name),$false)
+    }
+    $env:LARP_NO_MODS='0'
+    Write-Host 'Leonida 1.18 and ViceHook 0.10.0 verified. Open the pause map and press N.'
+}
+Clear-LeonidaSession
+
+$radioFile = $null
+if ($PrepareShaders -or $BenchRuns -gt 0) { $env:LARP_NO_MODS = '1' }
+
 if ($PrepareShaders) {
     # The shaders and pipelines built ahead, with the switches a start would have: larp prints `PROGRESS done/total`
     # lines, which the launcher reads from logs\prepare-shaders.log.
@@ -441,6 +612,11 @@ if ($BenchRuns -gt 0) {
     }
     $before = & $lines
 }
+if ($mine.exp_spotify -eq 'on' -and $BenchRuns -eq 0) {
+    $radioFile = Enable-ViceSpotify $here
+}
+try {
+if ($mine.exp_leonida -eq 'on' -and $BenchRuns -eq 0) { Enable-Leonida }
 $p = Start-Process -FilePath $runtime -ArgumentList $args_ -NoNewWindow -PassThru `
     -RedirectStandardOutput $log -RedirectStandardError "$log.err"
 $null = $p.Handle
@@ -459,6 +635,13 @@ if ($BenchRuns -gt 0) {
     }
 }
 $p.WaitForExit()
+} finally {
+    Clear-LeonidaSession
+    if ($radioFile -and (Test-Path -LiteralPath $radioFile) -and (Get-FileHash -LiteralPath $radioFile).Hash -eq '3d821b7e798a02c971b8798887cbe33c0ecec3f03d0296a5dc7cf91cbc7a8104') {
+        Remove-Item -LiteralPath $radioFile
+        Remove-Item -LiteralPath $marker
+    }
+}
 Get-Content "$log.err" | Add-Content $log
 Remove-Item -LiteralPath "$log.err"
 Write-Host "exit $($p.ExitCode)"

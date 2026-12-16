@@ -1,0 +1,70 @@
+[CmdletBinding()]
+param([string]$InstallRoot,[switch]$Rollback)
+$ErrorActionPreference='Stop'
+if(!$InstallRoot){
+    Add-Type -AssemblyName System.Windows.Forms
+    $dialog=New-Object Windows.Forms.FolderBrowserDialog
+    $dialog.Description='Choose your standard 1.5.8 folder containing launcher.cmd, bin and vice-city'
+    $dialog.ShowNewFolderButton=$false
+    try {
+        if($dialog.ShowDialog() -ne 'OK'){return}
+        $InstallRoot=$dialog.SelectedPath
+    } finally { $dialog.Dispose() }
+}
+$root=(Get-Item -LiteralPath $InstallRoot).FullName
+function Digest([string]$file){ (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash }
+$hashes=@{
+    'launcher2.ps1'='93F8ACDDCDF11CE8CCABC083D5625A8A7FB89A5F449CCA73B9DB02A4166F5092'
+    'vice-launch.ps1'='871CAC74C8162B756467E6EC3504DC60CDC79DA924CA56A1657B392345D10741'
+}
+$backup=Join-Path $root 'vice-city-ui-backup-1.5.8'
+$guard='bin\launcher2.ps1.vice-original.hash'
+$files=@()
+foreach($dir in 'bin','vice-city'){
+    if((Get-Item -LiteralPath "$root\$dir").Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked directories are not supported.'}
+    if((Digest "$root\$dir\larp-vice.exe") -ne '1D7C3E0B74B17CBDC57FE70755AEC5C000482E1128EA3213D342BC50140B5D27'){throw 'Requires the standard 1.5.8 runtime. No changes made.'}
+    foreach($name in $hashes.Keys){
+        $path="$dir\$name"
+        $expected=if($Rollback){Digest "$PSScriptRoot\vice-city\$name"}else{$hashes[$name]}
+        if((Digest "$root\$path") -ne $expected){throw "Unexpected version or edits to $path. No changes made."}
+        if($Rollback -and (Digest "$backup\$path") -ne $hashes[$name]){throw "Invalid backup of $path."}
+        $files+=$path
+    }
+}
+if((Get-Content -LiteralPath "$root\$guard" -Raw).Trim() -ne (Digest "$root\bin\launcher2.ps1")){throw 'Launcher restore hash mismatch.'}
+if($Rollback -and (Get-Content -LiteralPath "$backup\$guard" -Raw).Trim() -ne $hashes['launcher2.ps1']){throw 'Backup hash mismatch.'}
+if(Get-Process -Name larp-vice,larp -ErrorAction SilentlyContinue){throw 'Close the game before updating or restoring.'}
+foreach($flag in 'spotify\managed.txt','leonida-1.18\session.txt'){
+    if(Test-Path -LiteralPath "$root\vice-city\$flag"){throw 'A plugin session is pending. Close the game normally before updating or restoring.'}
+}
+foreach($name in $hashes.Keys){
+    $errors=$null
+    [void][System.Management.Automation.Language.Parser]::ParseFile("$PSScriptRoot\vice-city\$name",[ref]$null,[ref]$errors)
+    if($errors){throw "Invalid package script $name"}
+}
+$files+=$guard
+if(!$Rollback -and (Test-Path -LiteralPath $backup)){
+    foreach($path in $files){
+        if((Digest "$backup\$path") -ne (Digest "$root\$path")){throw 'A different backup exists. Nothing overwritten.'}
+    }
+}
+$undo=if($Rollback){Join-Path $root ("vice-city-ui-before-rollback-"+[guid]::NewGuid())}else{$backup}
+if(!(Test-Path -LiteralPath $undo)){
+    foreach($dir in 'bin','vice-city'){[void][IO.Directory]::CreateDirectory("$undo\$dir")}
+    foreach($path in $files){[IO.File]::Copy("$root\$path","$undo\$path",$false)}
+}
+try{
+    foreach($path in $files){
+        if($path -eq $guard -and !$Rollback){
+            Set-Content -LiteralPath "$root\$guard" -Value (Digest "$root\bin\launcher2.ps1") -Encoding ASCII
+            continue
+        }
+        $from=if($Rollback){"$backup\$path"}else{Join-Path "$PSScriptRoot\vice-city" (Split-Path $path -Leaf)}
+        [IO.File]::Copy($from,"$root\$path",$true)
+        if((Digest $from) -ne (Digest "$root\$path")){throw "Copy failed for $path"}
+    }
+} catch {
+    foreach($path in $files){[IO.File]::Copy("$undo\$path","$root\$path",$true)}
+    throw
+}
+if($Rollback){'Restored the original 1.5.8 scripts.'}else{'Updated the launcher to 1.5.9. Use your existing shortcut.'}

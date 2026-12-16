@@ -189,6 +189,16 @@ $expTab = [pscustomobject]@{
             )
         }
         [pscustomobject]@{
+            name='Low latency'; rows=@(
+                [pscustomobject]@{
+                    src='launcher'; k='exp_latency'; l='Frame generation latency'
+                    c=@('default','proxy','amd','xell'); dflt='default'; restart=$true
+                    names=[pscustomobject]@{ default='Use saved settings'; proxy='FSR 3.1 only (control)'; amd='Anti-Lag 2 + FSR 3.1'; xell='XeLL + XeSS' }
+                    a='Select one mode for 2x frame generation. AMD uses the FSR 3.1 swap chain. XeLL uses XeSS FG and downloads the Intel runtime once. Keep upscaling enabled. Disable MVFG first. Restart to apply.'
+                }
+            )
+        }
+        [pscustomobject]@{
             name='Game menus'; rows=@(
                 (Camera-Option 'exp_menu_pointer' 'Mouse menu controls' 'Hover to highlight, click to select and use the wheel to move. Click or drag sliders. Moving the mouse after closing a menu returns control to the game.' 'off')
                 (Camera-Option 'exp_native_settings' 'Native game settings' 'Rebind keys in Settings > Controller and adjust graphics in Settings > Display. After rebinding, some button prompts may need a restart to show the new keys.' 'off')
@@ -204,6 +214,16 @@ $expTab = [pscustomobject]@{
                     names=[pscustomobject]@{ '-12'='-12 dB'; '0'='0 dB'; '6'='+6 dB'; '12'='+12 dB' }
                 }
                 (Camera-Option 'exp_ds_police_radio' 'Police radio on controller' 'Send police radio audio to the DualSense speaker while the controller is active.' 'off')
+            )
+        }
+        [pscustomobject]@{
+            name='Map'; rows=@(
+                (Camera-Option 'exp_leonida' 'Leonida Map Tracker' 'Downloads Leonida 1.18 and ViceHook 0.10.0 for story mode. Open the pause map for setup and press N for filters. Off keeps your map data. Skipped in benchmarks.' 'off')
+            )
+        }
+        [pscustomobject]@{
+            name='Music'; rows=@(
+                (Camera-Option 'exp_spotify' 'Spotify Radio' 'Download and verify c4k3ss Spotify Radio v0.3.3-rc.1 from GitHub on first Play. Open Spotify desktop first. Captures Spotify audio and controls playback. Standard play only. Restart to apply.' 'off')
             )
         }
         [pscustomobject]@{
@@ -333,7 +353,7 @@ $hints = @{
     left_stick_drag = 'Hold and move the mouse to operate the left stick in puzzles.'
     move_down = 'Move backwards on foot. Brake or reverse when driving.'
     move_up = 'Move forward on foot. Accelerate when driving.'
-    radio_wheel = 'Sends D-pad Left while driving. Hold the wheel key and press the cover key to switch panels (normally Tab + Q).'
+    radio_wheel = 'Hold Left Arrow while driving and point with the mouse. If Q closes early, use Left Arrow. This UI update keeps the 1.5.8 input runtime.'
     reload = 'Crouch or rest on foot. Also goes back in menus.'
     right_stick_drag = 'Hold and move the mouse to operate the right stick in puzzles.'
     sprint = 'Jump or climb on foot. Also confirms in menus.'
@@ -782,7 +802,7 @@ function Keys-Of([string]$v) { @($v -split ',' | ForEach-Object { $_.Trim().ToUp
           <Button x:Name="CapClose" Style="{StaticResource Cap}" Content="&#x2715;" ToolTip="Close"/>
         </StackPanel>
         <Image x:Name="LogoSmall" Source="{StaticResource Mark}" Width="16" Height="16" Margin="12,0,0,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-        <TextBlock Text="LARP AMD   /   Vice City UI 1.5.8 N8" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+        <TextBlock Text="LARP AMD   /   Vice City UI 1.5.9 / 1.5.8 runtime" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
       </DockPanel>
     </Border>
     <Grid Grid.Row="1">
@@ -1777,8 +1797,26 @@ function Show-Tools {
 }
 
 # --- the pages ---
+function Get-LastLatencyReport([string]$path) {
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return 'No completed session log yet.' }
+    try {
+        $info = Get-Item -LiteralPath $path
+        if ($info.Length -gt 64MB) { return 'Large session log. Check logs\play.log for driver status.' }
+        $logText = [IO.File]::ReadAllText($path)
+        if ($logText -match 'XeLL frame sleep failed|XeLL low latency request failed|Anti-Lag 2 requested but unavailable|driver refused the mode|did not take the context') { return 'Latency setup warning. Check logs\play.log.' }
+        if ($logText -match 'XeLL low latency mode accepted' -and $logText -match 'XeLL frame sleep succeeded' -and $logText -match 'XeSS frame generation: generating shown=[2-9]') { return 'XeLL active with XeSS frame generation.' }
+        if ($logText -match 'XeSS frame generation: generating shown=[2-9]') { return 'XeSS generated frames. The 1.5.8 runtime cannot confirm XeLL sleep status.' }
+        if ($logText -match "Anti-Lag 2: with FSR frame generation through AMD's swap chain on=true" -and $logText -match 'frame generation FSR 2x:.*?\([1-9][0-9.]* generated\)' -and $logText -notmatch 'frame generation started, off|swap chain on=false') { return 'Anti-Lag 2 active with AMD frame generation.' }
+        if ($logText -match 'Anti-Lag 2: frame generation started, off') { return 'Anti-Lag 2 paused when frame generation started.' }
+        return 'No combined latency mode confirmed.'
+    } catch { return 'Session log unavailable.' }
+}
+
+$latencyReport = Get-LastLatencyReport (Join-Path $Root "logs\play.log")
 function Show-Experiments {
     $active = @($expRows | Where-Object { $values[(Row-Id $_)] -ne 'off' })
+    if ($values['launcher:exp_latency'] -ne 'default') { $active += 'latency' }
+    foreach ($extra in 'exp_spotify','exp_leonida') { if ($values['launcher:' + $extra] -eq 'on') { $active += $extra } }
     $summary = switch ($active.Count) {
         0 { 'All experiments off' }
         1 { '1 experiment selected' }
@@ -1786,6 +1824,9 @@ function Show-Experiments {
     }
     $reset = Btn 'Turn all off' $null {
         foreach ($row in $expRows) { $values[(Row-Id $row)] = 'off' }
+        $values['launcher:exp_latency'] = 'default'
+        $values['launcher:exp_leonida'] = 'off'
+        $values['launcher:exp_spotify'] = 'off'
         $values['launcher:exp_ds_police_radio'] = 'off'
         Update-Status
         Render $true
@@ -1796,6 +1837,7 @@ function Show-Experiments {
     $hint = Text 'Save and restart after each change. Compare the same route with one experiment at a time. Turning all off keeps your audio tuning for later.' 13 $muted
     $hint.Margin = '0,5,0,0'
     [void]$guide.Children.Add($hint)
+    [void]$guide.Children.Add((Text ("Last session · " + $latencyReport) 13 $muted))
     $included = Text 'Built in   ' 13 $muted
     $included.Margin = '0,5,0,0'
     [void]$included.Inlines.Add('Menu shortcuts ')
