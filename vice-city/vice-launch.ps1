@@ -128,6 +128,8 @@ $mine.exp_balanced = 'on'
 $mine.exp_menu_pointer = 'off'
 $mine.exp_native_settings = 'off'
 $mine.exp_latency = 'default'
+$mine.exp_trainer = 'off'
+$mine.exp_otter = 'off'
 $mine.exp_leonida = 'off'
 $mine.exp_spotify = 'off'
 $mine.exp_ds_speaker = 'off'
@@ -161,6 +163,8 @@ $choices = @{
     exp_menu_pointer = 'off','on'
     exp_native_settings = 'off','on'
     exp_latency = 'default','proxy','amd','amd4','amd31','xell'
+    exp_trainer = 'off','on'
+    exp_otter = 'off','on'
     exp_leonida = 'off','on'
     exp_spotify = 'off','on'
     exp_ds_speaker = 'off','on'
@@ -398,7 +402,7 @@ if ($opt.shader_replace -ne 'off' -and !$env:LARP_SHADER_REPLACE) {
 }
 $experimentLog = if ($selected.Count) { $selected -join ' ' } else { 'all off' }
 $dredLog = if ($env:LARP_D3D12_DRED -and $env:LARP_D3D12_DRED.Trim() -notin '0','off','false','') { 'on' } else { 'off' }
-Write-Host "Vice City UI 1.6.0 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+Write-Host "Vice City UI 1.6.1 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
 Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE | Vehicle layout: $($mine.vehicle_layout)"
 # A benchmark that starts by itself: the runs, one route or all, and fixed settings where asked for (they fix
 # the options for this run only; settings.ini stays as it is).
@@ -427,7 +431,7 @@ try {
         "windows:  $($os.Caption) $($os.Version) (build $($os.BuildNumber))"
         "console:  Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
         "options:  " + (($opt.Keys | Sort-Object | ForEach-Object { "$_=$($opt[$_])" }) -join ' ')
-        "Vice City UI 1.6.0 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+        "Vice City UI 1.6.1 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
     )
     Set-Content -Path (Join-Path $logs 'system.log') -Value $sys -Encoding utf8
 } catch { }
@@ -581,7 +585,101 @@ function Enable-Leonida {
     $env:LARP_NO_MODS='0'
     Write-Host 'Leonida 1.18 and ViceHook 0.10.0 verified. Open the pause map and press N.'
 }
+# Vice City UI optional sessions
+$trainerDir=Join-Path $here 'vice-city\trainer-161'
+$trainerFlag=Join-Path $trainerDir 'active.txt'
+$trainerHashes=[ordered]@{
+ 'ViceHook.dll'='96212D8861B5A3587045012209A9C3CAF218F0E079788FABF5A7715DD04ABF44'
+ 'ViceMenu.asi'='EF97F13341152B5FC06ACC15B56F9E21B098ED8134D741B1461517C7874DC7BB'
+}
+function Clear-Trainer161 {
+    if(!(Test-Path -LiteralPath $trainerFlag)){return}
+    if(Get-Process larp-vice,larp -ErrorAction SilentlyContinue){throw 'Close the running game first.'}
+    if((Test-Path $mapFolder) -and ((Get-Item $mapFolder).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Linked mods directory.'}
+    foreach($name in $trainerHashes.Keys){
+        $path=Join-Path $mapFolder $name
+        if(Test-Path -LiteralPath $path){
+            if((Get-FileHash -LiteralPath $path).Hash -ne $trainerHashes[$name]){throw "Modified plugin preserved at $path."}
+            Remove-Item -LiteralPath $path -ErrorAction Stop
+        }
+    }
+    Remove-Item -LiteralPath $trainerFlag -ErrorAction Stop
+}
+function Get-OptionalZip($file,$url,$sha){
+    $folder=Split-Path $file
+    [void][IO.Directory]::CreateDirectory($folder)
+    if((Get-Item $folder).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked plugin cache.'}
+    if(!(Test-Path -LiteralPath $file)){
+        $part="$file.$([guid]::NewGuid()).part"
+        try{
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $part -TimeoutSec 120 -ErrorAction Stop
+            if((Get-FileHash $part).Hash -ne $sha){throw 'Plugin download failed SHA-256 verification.'}
+            [IO.File]::Move($part,$file)
+        }finally{if(Test-Path -LiteralPath $part){Remove-Item -LiteralPath $part}}
+    }
+    if((Get-FileHash $file).Hash -ne $sha){throw "Unexpected archive at $file. No plugin loaded."}
+}
+function Enable-Trainer161 {
+    if(Get-Process larp-vice,larp -ErrorAction SilentlyContinue){throw 'Close the running game before starting the trainer.'}
+    foreach($dir in @("$here\mods",$mapFolder,"$env:LOCALAPPDATA\larp\mods")){
+        if(!(Test-Path $dir)){continue}
+        if((Get-Item $dir).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked mods directory.'}
+        if(Get-ChildItem $dir -File -Force|Where-Object {$_.Extension -in '.dll','.asi'}){throw "Trainer needs a clean mods folder. Files preserved in $dir."}
+    }
+    $zip=Join-Path $trainerDir 'ViceTrainer-1.6.1.zip'
+    Get-OptionalZip $zip 'https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.6.1/ViceTrainer-1.6.1.zip' 'C8793F6E47C845A48B25D706F7C0D8149DB46187BFF595F9D54EA0187880C16E'
+    $files=Join-Path $trainerDir 'files'
+    if(!(Test-Path $files)){Expand-Archive -LiteralPath $zip -DestinationPath $files -ErrorAction Stop}
+    foreach($name in $trainerHashes.Keys){
+        if((Get-FileHash "$files\$name").Hash -ne $trainerHashes[$name]){throw "Modified trainer file $name."}
+    }
+    [void][IO.Directory]::CreateDirectory($mapFolder)
+    [IO.File]::WriteAllText($trainerFlag,'1.6.1')
+    foreach($name in $trainerHashes.Keys){[IO.File]::Copy("$files\$name","$mapFolder\$name",$false)}
+    $env:LARP_NO_MODS='0'
+    Write-Host 'Story trainer enabled. Press Insert. Use a separate save.'
+}
+function Enable-Otter161 {
+    $text=[Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($runtime))
+    foreach($mark in 'LARP_OTTER','OtterRR API 4','OnrRrGetApi'){
+        if(!$text.Contains($mark)){throw 'OtterRR requires a local runtime with the Vice City D3D12 bridge. Disable OtterRR for standard builds.'}
+    }
+    $weights=Join-Path $bin 'dlss\nvngx_dlssd.dll'
+    if(!(Test-Path $weights) -or ((Get-Item $weights).VersionInfo.FileVersion -replace ',\s*','.') -notin '310.9.16.0','310.9.1.0'){throw 'OtterRR requires a supported local nvngx_dlssd.dll. Turn it off to use FSR.'}
+    $plugin=Join-Path $bin 'OtterRR.asi'
+    $data=Join-Path $bin 'OtterRR'
+    $sha='780CD4E873B18CAFF6B8A236411C8FD9736B773724DEC831E0C937004E0860EC'
+    if(!(Test-Path $plugin) -and !(Test-Path $data)){
+        $cache=Join-Path $here 'vice-city\otter-201'
+        $zip=Join-Path $cache 'OtterRR-v2.0.1.zip'
+        Get-OptionalZip $zip 'https://github.com/TheAutomatic/OtterRR/releases/download/v2.0.1/OtterRR-v2.0.1.zip' 'D6981B1CBC07AFD0D144E3160DC0E5EBBB1745365D89B4138C04888C672DA6D7'
+        $stage=Join-Path $cache ([guid]::NewGuid().ToString())
+        Expand-Archive -LiteralPath $zip -DestinationPath $stage -ErrorAction Stop
+        $candidate="$stage\OptiScaler\plugins\OtterRR.asi"
+        if((Get-FileHash $candidate).Hash -ne $sha){throw 'Unexpected OtterRR plugin.'}
+        [IO.Directory]::Move("$stage\OtterRR",$data)
+        try{[IO.File]::Move($candidate,$plugin)}catch{[IO.Directory]::Move($data,"$stage\OtterRR");throw}
+    }
+    if(!(Test-Path "$data\aco") -or !(Test-Path $plugin) -or (Get-FileHash $plugin).Hash -ne $sha){throw 'Existing OtterRR installation incomplete or modified. No files replaced.'}
+    $env:LARP_OTTER='1'
+    $env:LARP_NO_MODS='1'
+    Write-Host 'OtterRR requested. Verify recorded counters in logs\play.log.'
+}
+function Set-Optional161 {
+    $env:LARP_OTTER='0'
+    Clear-Trainer161
+    if($PrepareShaders -or $BenchRuns -gt 0){$env:LARP_NO_MODS='1';return}
+    if($mine.exp_trainer -eq 'on' -or $mine.exp_otter -eq 'on'){
+        if($mine.exp_leonida -eq 'on' -or $mine.exp_spotify -eq 'on' -or ($mine.exp_trainer -eq 'on' -and $mine.exp_otter -eq 'on')){
+            throw 'Test Trainer or OtterRR separately. Turn the other option, map and Spotify off first.'
+        }
+        if($mine.exp_otter -eq 'on'){Enable-Otter161}
+    }
+}
+# End optional sessions
+
 Clear-LeonidaSession
+Set-Optional161
 
 $radioFile = $null
 if ($PrepareShaders -or $BenchRuns -gt 0) { $env:LARP_NO_MODS = '1' }
@@ -622,6 +720,7 @@ if ($mine.exp_spotify -eq 'on' -and $BenchRuns -eq 0) {
     $radioFile = Enable-ViceSpotify $here
 }
 try {
+if ($mine.exp_trainer -eq 'on' -and $BenchRuns -eq 0) { Enable-Trainer161 }
 if ($mine.exp_leonida -eq 'on' -and $BenchRuns -eq 0) { Enable-Leonida }
 $p = Start-Process -FilePath $runtime -ArgumentList $args_ -NoNewWindow -PassThru `
     -RedirectStandardOutput $log -RedirectStandardError "$log.err"
@@ -642,6 +741,7 @@ if ($BenchRuns -gt 0) {
 }
 $p.WaitForExit()
 } finally {
+    Clear-Trainer161
     Clear-LeonidaSession
     if ($radioFile -and (Test-Path -LiteralPath $radioFile) -and (Get-FileHash -LiteralPath $radioFile).Hash -eq '3d821b7e798a02c971b8798887cbe33c0ecec3f03d0296a5dc7cf91cbc7a8104') {
         Remove-Item -LiteralPath $radioFile
