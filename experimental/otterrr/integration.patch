@@ -1,0 +1,111 @@
+diff --git a/crates/larp-gpu/build.rs b/crates/larp-gpu/build.rs
+index eed4061..4e06f53 100644
+--- a/crates/larp-gpu/build.rs
++++ b/crates/larp-gpu/build.rs
+@@ -18,4 +18,7 @@ mod src_hash;
+ 
+ fn main() {
++    println!("cargo:rerun-if-changed=otter.cpp");
++    println!("cargo:rerun-if-changed=opennr_rr_api.h");
++    cc::Build::new().cpp(true).file("otter.cpp").flag("/std:c++17").flag("/EHsc").compile("otter");
+     println!("cargo:rerun-if-changed=d3d12ma");
+     passes();
+diff --git a/crates/larp-gpu/src/allocators.rs b/crates/larp-gpu/src/allocators.rs
+index d64dbbb..e8ac83a 100644
+--- a/crates/larp-gpu/src/allocators.rs
++++ b/crates/larp-gpu/src/allocators.rs
+@@ -71,5 +71,5 @@ struct State {
+ impl Drop for Pooled {
+     fn drop(&mut self) {
+-        COUNTS[ALIVE].fetch_sub(1, Relaxed);
++        crate::otter::event(3,&self.allocator,None); COUNTS[ALIVE].fetch_sub(1, Relaxed);
+     }
+ }
+@@ -121,4 +121,5 @@ fn free(pooled: Arc<Pooled>) {
+         crate::host::fail(format_args!("a command allocator did not reset ({e})"));
+     }
++    crate::otter::event(1,&pooled.allocator,None);
+     COUNTS[RESET].fetch_add(1, Relaxed);
+     let kind = pooled.kind;
+@@ -265,5 +266,5 @@ pub(crate) fn open(kind: usize, list: &ID3D12GraphicsCommandList) -> windows::co
+     // SAFETY: a closed list of ours, onto an allocator of its type no other
+     // list is recording on.
+-    open_with(kind, |allocator| unsafe { list.Reset(allocator, None) }).map(|(lease, ())| lease)
++    open_with(kind, |allocator| unsafe { list.Reset(allocator, None)?; crate::otter::event(0,list,Some(allocator)); Ok(()) }).map(|(lease, ())| lease)
+ }
+ 
+@@ -273,5 +274,5 @@ pub(crate) fn create(kind: usize, device: &ID3D12Device) -> windows::core::Resul
+     // SAFETY: plain object creation, on an allocator of its type no other
+     // list is recording on.
+-    open_with(kind, |allocator| { let _vt = crate::vramtrace::scope(crate::vramtrace::Site::CommandList); unsafe { device.CreateCommandList(0, KINDS[kind], allocator, None) } })
++    open_with(kind, |allocator| { let _vt = crate::vramtrace::scope(crate::vramtrace::Site::CommandList); unsafe { let l:ID3D12GraphicsCommandList=device.CreateCommandList(0, KINDS[kind], allocator, None)?; crate::otter::event(0,&l,Some(allocator)); Ok(l) } })
+ }
+ 
+diff --git a/crates/larp-gpu/src/dlss.rs b/crates/larp-gpu/src/dlss.rs
+index bf242e2..fd568b1 100644
+--- a/crates/larp-gpu/src/dlss.rs
++++ b/crates/larp-gpu/src/dlss.rs
+@@ -1522,5 +1522,5 @@ pub(crate) fn render_ratio() -> Option<f32> {
+ /// (vodka's ray reconstruction asks: whether NGX has that feature. Not in this tree's DLSS.)
+ pub(crate) fn rr_available() -> bool {
+-    false
++    crate::otter::enabled()
+ }
+ 
+diff --git a/crates/larp-gpu/src/fsr.rs b/crates/larp-gpu/src/fsr.rs
+index 11bf466..18361c6 100644
+--- a/crates/larp-gpu/src/fsr.rs
++++ b/crates/larp-gpu/src/fsr.rs
+@@ -406,5 +406,10 @@ pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_lis
+             // SAFETY: the runtime's context, an open host list and live
+             // host resources.
+-            result = Some(unsafe { (api.dispatch)(&mut *context, &d.header) });
++            let done = crate::otter::record(list,ctx_flags, title.render,title.upscale,title.jitter,title.vectors_scale,title.reset!=0,
++                [host[0].unwrap(),host[1].unwrap(),host[2].unwrap(),host[OUTPUT].unwrap()]);
++            result = Some(if done {ffx::OK} else {
++                if crate::otter::fallback_reset() { d.reset=1; }
++                unsafe { (api.dispatch)(&mut *context, &d.header) }
++            });
+         } else {
+             SKIPPED.fetch_add(1, Relaxed);
+@@ -474,2 +479,3 @@ pub(crate) fn report(frames: f64) -> String {
+     )
+ }
++
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index a6fc23b..00023d5 100644
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -11886,4 +11886,5 @@ impl Drop for HostList {
+     fn drop(&mut self) {
+         self.finish_pending_close();
++        crate::otter::event(2,&self.list,None);
+     }
+ }
+diff --git a/crates/larp-gpu/src/lib.rs b/crates/larp-gpu/src/lib.rs
+index d35a19a..ce96775 100644
+--- a/crates/larp-gpu/src/lib.rs
++++ b/crates/larp-gpu/src/lib.rs
+@@ -62,4 +62,5 @@ pub mod dlssfg;
+ pub mod framewarp;
+ pub mod rr;
++mod otter;
+ pub(crate) mod mip_bias;
+ pub mod ffx;
+diff --git a/crates/larp-gpu/src/rr.rs b/crates/larp-gpu/src/rr.rs
+index 77310ed..5311d0c 100644
+--- a/crates/larp-gpu/src/rr.rs
++++ b/crates/larp-gpu/src/rr.rs
+@@ -59,4 +59,5 @@ pub fn ask(on: Option<bool>) {
+ 
+ pub fn asked() -> bool {
++    if crate::otter::enabled() { return true; }
+     match ASKED_OVERRIDE.load(Relaxed) {
+         1 => false,
+@@ -433,5 +434,5 @@ fn fallback(why: &str) -> Option<Guides> {
+             used = USED.load(Relaxed),
+             fell_back = FELL_BACK.load(Relaxed),
+-            "Ray Reconstruction: {why}; DLSS SR upscales this frame"
++            "Ray Reconstruction: {why}; FSR fallback"
+         );
+         why.clone_into(&mut last);

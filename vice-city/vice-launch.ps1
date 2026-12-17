@@ -160,7 +160,7 @@ $choices = @{
     exp_balanced = 'off','on'
     exp_menu_pointer = 'off','on'
     exp_native_settings = 'off','on'
-    exp_latency = 'default','proxy','amd','xell'
+    exp_latency = 'default','proxy','amd','amd4','amd31','xell'
     exp_leonida = 'off','on'
     exp_spotify = 'off','on'
     exp_ds_speaker = 'off','on'
@@ -291,7 +291,7 @@ if ($opt['shader_replace'] -eq 'off') { $none = Join-Path $bin 'shader-replace-n
 
 # The companion supplies menu keys, layout handling and native PlayStation prompt tracking.
 $runtime = Join-Path $bin 'larp-vice.exe'
-if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Restore your existing 1.5.8 standard installation.' }
+if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) { throw 'Missing bin\larp-vice.exe. Restore the original standard companion.' }
 if ($mine['hdr'] -eq 'on') { $env:LARP_HDR = '1'; if ($mine['hdr_paper_white'] -ne 'default') { $env:LARP_HDR_PAPER_WHITE = $mine['hdr_paper_white'] } }
 if ($mine.vehicle_layout -eq 'pattern2') { $env:LARP_VEHICLE_LAYOUT = '2' }
 if ($mine.speed_vignette -eq 'off') { $env:LARP_SPEED_VIGNETTE = '0' }
@@ -369,9 +369,15 @@ if ($mine.exp_latency -ne 'default') {
     } else {
         $env:LARP_FRAME_GENERATOR = 'fsr'
         $env:LARP_FSR_FG_PROXY = '1'
-        $env:LARP_FSR_FG_VERSION = '3.1'
-        if ($mine.exp_latency -eq 'amd') { $env:LARP_ANTILAG2 = '1' }
-        $selected += "AMD swap chain FSR 3.1 2x, Anti-Lag 2 requested=$env:LARP_ANTILAG2"
+        $env:LARP_FSR_FG_VERSION = switch ($mine.exp_latency) {
+            'amd4' { '4.0' }
+            'amd31' { '3.1' }
+            default { if ($opt.fsr_fg_version -eq 'default') { '3.1' } else { $opt.fsr_fg_version } }
+        }
+        if ($mine.exp_latency -in 'amd','amd4','amd31') { $env:LARP_ANTILAG2 = '1' }
+        $env:LARP_FG_HUDLESS = if ($opt.fg_hudless -eq 'on') { '1' } else { '0' }
+        $selected += "AMD swap chain FSR $env:LARP_FSR_FG_VERSION 2x requested, Anti-Lag 2=$env:LARP_ANTILAG2 HUD capture=$env:LARP_FG_HUDLESS"
+
     }
 }
 # These switches are independent. Reset them explicitly even with Advanced overrides.
@@ -392,7 +398,7 @@ if ($opt.shader_replace -ne 'off' -and !$env:LARP_SHADER_REPLACE) {
 }
 $experimentLog = if ($selected.Count) { $selected -join ' ' } else { 'all off' }
 $dredLog = if ($env:LARP_D3D12_DRED -and $env:LARP_D3D12_DRED.Trim() -notin '0','off','false','') { 'on' } else { 'off' }
-Write-Host "Vice City UI 1.5.9 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+Write-Host "Vice City UI 1.6.0 | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
 Write-Host "Runtime: $runtime | HDR10: $env:LARP_HDR | Speed vignette: $env:LARP_SPEED_VIGNETTE | Aim vignette: $env:LARP_AIM_VIGNETTE | Vehicle layout: $($mine.vehicle_layout)"
 # A benchmark that starts by itself: the runs, one route or all, and fixed settings where asked for (they fix
 # the options for this run only; settings.ini stays as it is).
@@ -421,7 +427,7 @@ try {
         "windows:  $($os.Caption) $($os.Version) (build $($os.BuildNumber))"
         "console:  Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
         "options:  " + (($opt.Keys | Sort-Object | ForEach-Object { "$_=$($opt[$_])" }) -join ' ')
-        "Vice City UI 1.5.9 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
+        "Vice City UI 1.6.0 | $(Split-Path -Leaf $runtime) | GPU crash data: $dredLog | Weather fix: $($mine.weather_fix) | Experimental: $experimentLog"
     )
     Set-Content -Path (Join-Path $logs 'system.log') -Value $sys -Encoding utf8
 } catch { }

@@ -1,10 +1,10 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param([string]$InstallRoot,[switch]$Rollback)
 $ErrorActionPreference='Stop'
 if(!$InstallRoot){
     Add-Type -AssemblyName System.Windows.Forms
     $dialog=New-Object Windows.Forms.FolderBrowserDialog
-    $dialog.Description='Choose your standard 1.5.8 folder containing launcher.cmd, bin and vice-city'
+    $dialog.Description='Choose your standard 1.5.8 or 1.5.9 folder containing launcher.cmd, bin and vice-city'
     $dialog.ShowNewFolderButton=$false
     try {
         if($dialog.ShowDialog() -ne 'OK'){return}
@@ -17,7 +17,16 @@ $hashes=@{
     'launcher2.ps1'='93F8ACDDCDF11CE8CCABC083D5625A8A7FB89A5F449CCA73B9DB02A4166F5092'
     'vice-launch.ps1'='871CAC74C8162B756467E6EC3504DC60CDC79DA924CA56A1657B392345D10741'
 }
-$backup=Join-Path $root 'vice-city-ui-backup-1.5.8'
+$backup=Join-Path $root 'vice-city-ui-before-160-preview1'
+$prior=if($Rollback){$backup}else{$root}
+$version='1.5.8'
+if((Digest "$prior/bin/launcher2.ps1") -eq 'AB09601D7C358409D3341C81FD65E563D3E29E53DDE38EA1FFD6A942BC040577'){
+    $version='1.5.9'
+    $hashes=@{
+        'launcher2.ps1'='AB09601D7C358409D3341C81FD65E563D3E29E53DDE38EA1FFD6A942BC040577'
+        'vice-launch.ps1'='E9C829D074AF32819A0FCB0EAE09C17C33770D16D2E7B16BE95524B5D9055AB1'
+    }
+}
 $guard='bin\launcher2.ps1.vice-original.hash'
 $files=@()
 foreach($dir in 'bin','vice-city'){
@@ -67,4 +76,4 @@ try{
     foreach($path in $files){[IO.File]::Copy("$undo\$path","$root\$path",$true)}
     throw
 }
-if($Rollback){'Restored the original 1.5.8 scripts.'}else{'Updated the launcher to 1.5.9. Use your existing shortcut.'}
+if($Rollback){"Restored the original $version scripts."}else{'Updated the launcher to 1.6.0 Preview 1. Use your existing shortcut.'}

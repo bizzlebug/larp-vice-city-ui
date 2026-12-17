@@ -192,9 +192,9 @@ $expTab = [pscustomobject]@{
             name='Low latency'; rows=@(
                 [pscustomobject]@{
                     src='launcher'; k='exp_latency'; l='Frame generation latency'
-                    c=@('default','proxy','amd','xell'); dflt='default'; restart=$true
-                    names=[pscustomobject]@{ default='Use saved settings'; proxy='FSR 3.1 only (control)'; amd='Anti-Lag 2 + FSR 3.1'; xell='XeLL + XeSS' }
-                    a='Select one mode for 2x frame generation. AMD uses the FSR 3.1 swap chain. XeLL uses XeSS FG and downloads the Intel runtime once. Keep upscaling enabled. Disable MVFG first. Restart to apply.'
+                    c=@('default','proxy','amd','amd4','amd31','xell'); dflt='default'; restart=$true
+                    names=[pscustomobject]@{ default='Use saved settings'; proxy='FSR saved version (control)'; amd='Anti-Lag 2 + saved FSR'; amd4='Anti-Lag 2 + FSR 4 (experimental)'; amd31='Anti-Lag 2 + FSR 3.1'; xell='XeLL + XeSS' }
+                    a='Select one mode for 2x frame generation. Saved FSR follows the FG version setting (Auto uses 3.1). FSR 4 may cause device removal. Set HUD in frame generation to left out. FSR 4 may lack car motion fixes. XeLL uses XeSS FG and downloads the Intel runtime once. Keep upscaling enabled. Disable MVFG first. Restart to apply.'
                 }
             )
         }
@@ -802,7 +802,7 @@ function Keys-Of([string]$v) { @($v -split ',' | ForEach-Object { $_.Trim().ToUp
           <Button x:Name="CapClose" Style="{StaticResource Cap}" Content="&#x2715;" ToolTip="Close"/>
         </StackPanel>
         <Image x:Name="LogoSmall" Source="{StaticResource Mark}" Width="16" Height="16" Margin="12,0,0,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-        <TextBlock Text="LARP AMD   /   Vice City UI 1.5.9 / 1.5.8 runtime" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+        <TextBlock Text="LARP AMD   /   Vice City UI 1.6.0 Preview 1" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
       </DockPanel>
     </Border>
     <Grid Grid.Row="1">
@@ -1805,9 +1805,28 @@ function Get-LastLatencyReport([string]$path) {
         $logText = [IO.File]::ReadAllText($path)
         if ($logText -match 'XeLL frame sleep failed|XeLL low latency request failed|Anti-Lag 2 requested but unavailable|driver refused the mode|did not take the context') { return 'Latency setup warning. Check logs\play.log.' }
         if ($logText -match 'XeLL low latency mode accepted' -and $logText -match 'XeLL frame sleep succeeded' -and $logText -match 'XeSS frame generation: generating shown=[2-9]') { return 'XeLL active with XeSS frame generation.' }
-        if ($logText -match 'XeSS frame generation: generating shown=[2-9]') { return 'XeSS generated frames. The 1.5.8 runtime cannot confirm XeLL sleep status.' }
-        if ($logText -match "Anti-Lag 2: with FSR frame generation through AMD's swap chain on=true" -and $logText -match 'frame generation FSR 2x:.*?\([1-9][0-9.]* generated\)' -and $logText -notmatch 'frame generation started, off|swap chain on=false') { return 'Anti-Lag 2 active with AMD frame generation.' }
-        if ($logText -match 'Anti-Lag 2: frame generation started, off') { return 'Anti-Lag 2 paused when frame generation started.' }
+        if ($logText -match 'XeSS frame generation: generating shown=[2-9]') { return 'XeSS generated frames. This runtime cannot confirm XeLL sleep status.' }
+        $contexts = [regex]::Matches($logText,'FSR frame generation: context made [^\r\n]*?version=([\d.]+)')
+        if ($contexts.Count) {
+            $ctx = $contexts[$contexts.Count - 1]
+            $tail = $logText.Substring($ctx.Index)
+            $version = $ctx.Groups[1].Value
+            $events = [regex]::Matches($logText,'Anti-Lag 2: [^\r\n]*(?:on=true|on=false|started, off)')
+            $al = 'unconfirmed'
+            if ($events.Count) {
+                $al = if ($events[$events.Count - 1].Value -match "AMD's swap chain on=true") {'on'} elseif ($events[$events.Count - 1].Value -match 'on=false|started, off') {'off'} else {'unconfirmed'}
+            }
+            $fg = if ($tail -match 'frame generation FSR 2x:.*?\([1-9][0-9.]* generated\)') {'2x recorded'} else {'context only'}
+            $samples = [regex]::Matches($tail,'tagged=(\d+) missing=(\d+)')
+            $hud = 'HUD unverified'
+            if ($samples.Count) {
+                $last = $samples[$samples.Count - 1]
+                $hud = "Last HUD sample $($last.Groups[1].Value) tagged, $($last.Groups[2].Value) missing"
+            }
+            $fix = if ($logText -match 'FSR frame generation fixes: AMD.s passes not found; off') { ' | Motion fixes unavailable' } else { '' }
+            return "FSR FG $version ($fg) | Anti-Lag 2 $al | $hud$fix"
+
+        }
         return 'No combined latency mode confirmed.'
     } catch { return 'Session log unavailable.' }
 }
