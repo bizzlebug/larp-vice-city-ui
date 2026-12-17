@@ -1,15 +1,21 @@
-# Vice City UI 1.6.0 Preview 1
+﻿# Vice City UI 1.6.0 Preview 2
 
-**Experimental Windows launcher update for existing standard 1.5.8 or 1.5.9 installs.** This is an early test release. [1.5.9 remains stable](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.9).
+**Experimental Windows launcher update for existing standard 1.5.8, 1.5.9 or 1.6.0 Preview 1 installs.** This is an early test release. [1.5.9 remains stable](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.5.9).
 
-[Download launcher ZIP](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.6.0-preview.1/Vice-City-UI-1.6.0-preview.1-Launcher-Only.zip) · [Checksums and release notes](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.6.0-preview.1) · [Route 1 results](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.6.0-preview.1/benchmarks/1.6.0-preview.1.md)
+[Download launcher ZIP](https://github.com/bizzlebug/larp-vice-city-ui/releases/download/v1.6.0-preview.2/Vice-City-UI-1.6.0-preview.2-Launcher-Only.zip) · [Checksums and release notes](https://github.com/bizzlebug/larp-vice-city-ui/releases/tag/v1.6.0-preview.2) · [Route 1 results](https://github.com/bizzlebug/larp-vice-city-ui/blob/v1.6.0-preview.1/benchmarks/1.6.0-preview.1.md)
+
+## Last planned manual launcher update
+
+Install this once. Future compatible launcher updates are checked automatically on startup from bizzlebug/larp-vice-city-ui. Click the update button and confirm to download, verify the GitHub SHA-256, back up your scripts and install. Reopen using your usual shortcut. Right-click **Check for updates** to include previews. Stable releases are checked by default. Offline play still works. A no-update.txt file in the install root disables checks.
+
+Only the two launcher scripts change through this channel. Runtime upgrades, plugin updates and incompatible builds may still need separate installation. For a later in-app rollback, close the launcher and copy the bin and vice-city folders from the relevant vice-ui-backup folder back over the installation.
 
 ## Update and rollback
 
-1. Close the game and launcher. Back up settings and saves. Use the launcher ZIP above. It requires the unmodified standard 1.5.8 executable and original 1.5.8 or 1.5.9 launcher scripts. It cannot install the runtime or update a trainer.
+1. Close the game and launcher. Back up settings and saves. Use the launcher ZIP above. It requires the unmodified standard 1.5.8 executable and original 1.5.8, 1.5.9 or 1.6.0 Preview 1 launcher scripts. It cannot install the runtime or update a trainer.
 2. Check the ZIP against SHA256SUMS.txt. If Windows blocks the scripts, review them before using Properties → Unblock on the trusted ZIP. Extract into a separate folder.
 3. Run **Update.cmd** and select the installation containing launcher.cmd, bin and vice-city. If the hash checks fail, leave that installation unchanged.
-4. Use your normal shortcut. Keep this extracted ZIP folder and the backup folder vice-city-ui-before-160-preview1. To revert, select Use saved settings, disable optional plugins, save and close the launcher, then run **Rollback.cmd** from this preview. This restores the previous scripts and guard file. Settings and downloads remain in place.
+4. Use your normal shortcut. Keep this extracted ZIP folder and the backup folder vice-city-ui-before-160-preview2. To revert, select Use saved settings, disable optional plugins, save and close the launcher, then run **Rollback.cmd** from this preview. This restores the previous scripts and guard file. Settings and downloads remain in place.
 
 ## Experimental → Low latency → Frame generation latency
 
@@ -24,7 +30,7 @@ For HUD ghosting, try setting **HUD in frame generation** to **left out**. After
 
 ## OtterRR is a separate source experiment
 
-The launcher ZIP does **not** enable OtterRR. [Integration code and build notes](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.6.0-preview.1/experimental/otterrr) are for developers with a compatible source checkout. No runtime, game files, trainer, external plugins or model weights are bundled. FSR remains our recommendation.
+The launcher ZIP does **not** enable OtterRR. [Integration code and build notes](https://github.com/bizzlebug/larp-vice-city-ui/tree/v1.6.0-preview.2/experimental/otterrr) are for developers with a compatible source checkout. No runtime, game files, trainer, external plugins or model weights are bundled. FSR remains our recommendation.
 
 ## Feedback
 

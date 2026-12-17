@@ -802,7 +802,7 @@ function Keys-Of([string]$v) { @($v -split ',' | ForEach-Object { $_.Trim().ToUp
           <Button x:Name="CapClose" Style="{StaticResource Cap}" Content="&#x2715;" ToolTip="Close"/>
         </StackPanel>
         <Image x:Name="LogoSmall" Source="{StaticResource Mark}" Width="16" Height="16" Margin="12,0,0,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-        <TextBlock Text="LARP AMD   /   Vice City UI 1.6.0 Preview 1" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+        <TextBlock Text="LARP AMD   /   Vice City UI 1.6.0 Preview 2" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
       </DockPanel>
     </Border>
     <Grid Grid.Row="1">
@@ -816,7 +816,7 @@ function Keys-Of([string]$v) { @($v -split ',' | ForEach-Object { $_.Trim().ToUp
               <TextBlock x:Name="Version" Text="" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,2,0,0"/>
             </StackPanel>
           </StackPanel>
-          <Button x:Name="Update" DockPanel.Dock="Bottom" Style="{StaticResource Btn}" Content="Check for updates" ToolTip="Looks for a newer release, and fetches and installs it when you say yes." Foreground="{StaticResource Muted}" FontSize="13" Margin="0,12,0,0"/>
+          <Button x:Name="Update" DockPanel.Dock="Bottom" Style="{StaticResource Btn}" Content="Check for updates" ToolTip="Checks Vice City UI on GitHub. Right-click for preview releases." Foreground="{StaticResource Muted}" FontSize="13" Margin="0,12,0,0"/>
           <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="Nav"/></ScrollViewer>
         </DockPanel>
       </Border>
@@ -867,49 +867,159 @@ $script:benchRuns = 3; $script:benchFixed = $false; $script:drawn = @(); $script
 $ui.CapMin.Add_Click({ $win.WindowState = 'Minimized' })
 $ui.CapMax.Add_Click({ $win.WindowState = $(if ($win.WindowState -eq 'Maximized') { 'Normal' } else { 'Maximized' }) })
 $ui.CapClose.Add_Click({ $win.Close() })
-# --- updates: the newest release of the project's own repository, fetched and put in place on a click ---
-$releasesPage = 'https://github.com/iceboerg00/larp-amd/releases'
-$updateApi = 'https://api.github.com/repos/iceboerg00/larp-amd/releases/latest'
-if (-not $UpdateFrom) { $UpdateFrom = $updateApi }
-function Newer([string]$a, [string]$b) {
-    try { [version]($a -replace '[^0-9.].*$', '') -gt [version]($b -replace '[^0-9.].*$', '') } catch { $a -ne $b }
+# Vice City UI release discovery. Only the two launcher scripts can be replaced.
+$viceVersion = '1.6.0-preview.2'
+$releasesPage = 'https://github.com/bizzlebug/larp-vice-city-ui/releases'
+$updateApi = 'https://api.github.com/repos/bizzlebug/larp-vice-city-ui/releases?per_page=30'
+$previewFlag = Join-Path $Root 'vice-previews.txt'
+$disableFlag = Join-Path $Root 'no-update.txt'
+function Vice-Rank([string]$name) {
+    if ($name -cmatch '^([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5})(?:-preview\.([0-9]{1,5}))?$') {
+        $revision = if ($Matches[2]) { [int]$Matches[2] } else { 100000 }
+        return [version]("$($Matches[1]).$revision")
+    }
 }
-# What there is to update to: a table with `new`, `url`, `sha`, `mb`, or a sentence why there is nothing.
+function Select-ViceRelease($items,[bool]$previews) {
+    $rank = Vice-Rank $viceVersion
+    $best = $null
+    foreach ($item in $items) {
+        if ($item.draft -or $item.tag_name -cnotmatch '^v(.+)$') { continue }
+        $v = $Matches[1]
+        $candidate = Vice-Rank $v
+        if (!$candidate -or $candidate -le $rank) { continue }
+        if (($item.prerelease -or $v.Contains('-')) -and !$previews) { continue }
+        $file = "Vice-City-UI-$v-Launcher-Only.zip"
+        $url = "$releasesPage/download/v$v/$file"
+        $a = @($item.assets | Where-Object { $_.name -ceq $file -and $_.browser_download_url -ceq $url })
+        if ($a.Count -ne 1 -or $a[0].size -le 0 -or $a[0].size -gt 10MB -or $a[0].digest -notmatch '^sha256:([a-f0-9]{64})$') { continue }
+        $best = @{new=$v;have=$viceVersion;url=$url;sha=$Matches[1];mb=[math]::Round($a[0].size / 1MB,2)}
+        $rank = $candidate
+    }
+    if ($best) { return $best }
+    $channel = if ($previews) {'stable and preview'} else {'stable'}
+    return "Vice City UI $viceVersion. No newer compatible $channel release found."
+}
 function Find-Update {
-    $have = $ui.Version.Text
+    if(Test-Path -LiteralPath $disableFlag){return 'Updates disabled by no-update.txt.'}
+    $uri = if ($TestUpdate -and $UpdateFrom) {$UpdateFrom} else {$updateApi}
+    try { Select-ViceRelease (Invoke-RestMethod $uri -Headers @{'User-Agent'='ViceCityUI'} -TimeoutSec 15) (Test-Path -LiteralPath $previewFlag) }
+    catch { return "GitHub check failed. $($_.Exception.Message)" }
+}
+function Install-ViceScripts($zip,$offer) {
+    if ((Test-Path -LiteralPath $disableFlag) -or (Get-Process larp,larp-vice -ErrorAction SilentlyContinue)) {throw 'Close the game and check no-update.txt first.'}
+    if ((Get-FileHash -LiteralPath $zip).Hash -ne $offer.sha) {throw 'GitHub SHA-256 mismatch.'}
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $names=@('launcher2.ps1','vice-launch.ps1')
+    $guard='bin\launcher2.ps1.vice-original.hash'
+    $files=@($guard)
+    foreach($dir in 'bin','vice-city'){
+        if ((Get-Item -LiteralPath "$Root\$dir").Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked directories are unsupported.'}
+        $files+=@($names|ForEach-Object {"$dir\$_"})
+    }
+    foreach($f in $files){
+        if ((Get-Item -LiteralPath "$Root\$f").Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Linked file $f"}
+    }
+    foreach($name in $names){
+        if ((Get-FileHash "$Root\bin\$name").Hash -ne (Get-FileHash "$Root\vice-city\$name").Hash){throw 'Local launcher copies differ. Update cancelled.'}
+    }
+    if ((Get-Content "$Root\$guard" -Raw).Trim() -ne (Get-FileHash "$Root\bin\launcher2.ps1").Hash){throw 'Launcher restore hash mismatch.'}
+    if ((Get-FileHash "$Root\bin\larp-vice.exe").Hash -notin @('1D7C3E0B74B17CBDC57FE70755AEC5C000482E1128EA3213D342BC50140B5D27','0CB5D6046639A13EB979EB71A3A8412A2CE0FDEA3B9E6DCA83D189995BAE7A51')){throw 'This build needs a separate updater.'}
+    foreach($flag in 'spotify\managed.txt','leonida-1.18\session.txt'){if(Test-Path "$Root\vice-city\$flag"){throw 'Close the plugin session first.'}}
+    $archive=[IO.Compression.ZipFile]::OpenRead($zip)
+    $payload=@{}
     try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        $rel = Invoke-RestMethod -Uri $UpdateFrom -Headers @{ 'User-Agent' = 'larp-amd-launcher' } -TimeoutSec 20
-    } catch { return "The releases could not be asked for: $($_.Exception.Message)" }
-    $new = ([string]$rel.tag_name) -replace '^amd-', ''
-    $asset = @($rel.assets | Where-Object { $_.name -match '\.zip$' }) | Select-Object -First 1
-    if (-not $new -or -not $asset) { return 'page' }
-    if ($have -and -not (Newer $new $have)) { return "You have the newest release ($have)." }
-    $url = [string]$asset.browser_download_url
-    # only the project's own releases, unless a test names another place
-    if ($UpdateFrom -eq $updateApi -and -not $url.StartsWith("$releasesPage/download/")) { return 'page' }
-    @{ new = $new; have = $have; url = $url; mb = [math]::Round($asset.size / 1MB); sha = $(if ([string]$asset.digest -match '^sha256:([0-9a-fA-F]{64})$') { $Matches[1] } else { '' }) }
+        foreach($name in $names){
+            $entries=@($archive.Entries|Where-Object {$_.FullName.Replace('\','/') -ceq "vice-city/$name"})
+            if($entries.Count -ne 1 -or $entries[0].Length -gt 4MB -or $entries[0].Length -lt 1024){throw "Invalid launcher entry $name"}
+            $ms=New-Object IO.MemoryStream
+            $stream=$entries[0].Open()
+            try {$stream.CopyTo($ms);$payload[$name]=$ms.ToArray()} finally {$stream.Dispose();$ms.Dispose()}
+            $code=[Text.Encoding]::UTF8.GetString($payload[$name]).TrimStart([char]0xfeff)
+            $errors=$null
+            [void][Management.Automation.Language.Parser]::ParseInput($code,[ref]$null,[ref]$errors)
+            if($errors -or ($name -eq 'launcher2.ps1' -and !$code.Contains("Vice City UI "+($offer.new -split '-')[0]))){throw "Unexpected version or script error in $name"}
+        }
+    } finally {$archive.Dispose()}
+    $back=Join-Path $Root ("vice-ui-backup-$viceVersion-"+[guid]::NewGuid().ToString('N').Substring(0,8))
+    foreach($dir in 'bin','vice-city'){[void][IO.Directory]::CreateDirectory("$back\$dir")}
+    foreach($f in $files){[IO.File]::Copy("$Root\$f","$back\$f")}
+    try {
+        foreach($name in $names){
+            foreach($dir in 'bin','vice-city'){
+                $dest="$Root\$dir\$name"
+                [IO.File]::WriteAllBytes($dest,$payload[$name])
+                if([Convert]::ToBase64String([IO.File]::ReadAllBytes($dest)) -cne [Convert]::ToBase64String($payload[$name])){throw "Failed to verify $name"}
+            }
+        }
+        [IO.File]::WriteAllText("$Root\$guard",(Get-FileHash "$Root\bin\launcher2.ps1").Hash,[Text.Encoding]::ASCII)
+    } catch {
+        foreach($f in $files){[IO.File]::Copy("$back\$f","$Root\$f",$true)}
+        throw
+    }
+    return $back
 }
-function Check-Update {
-    # a folder with a file no-update.txt beside the launcher is never updated (a build under test)
-    if (Test-Path (Join-Path $Root 'no-update.txt')) { Say 'Updates are off in this folder (no-update.txt): it holds a build under test.'; return }
-    $ui.Update.Content = 'Looking ...'; $win.Dispatcher.Invoke([action]{}, 'Render')
-    $u = Find-Update
-    $ui.Update.Content = 'Check for updates'
-    if ($u -is [string]) { if ($u -eq 'page') { Start-Process $releasesPage } else { Say $u }; return }
-    if (Get-Process larp -ErrorAction SilentlyContinue) { Say "Release $($u.new) is out. The game is running: close it first, then press the button again."; return }
-    $script = Join-Path $PSScriptRoot 'update.ps1'
-    if (-not (Test-Path $script)) { Start-Process $releasesPage; return }
-    if (-not (Ask "Release $($u.new) is out$(if ($u.have) { " (you have $($u.have))" }).`nDownload it ($($u.mb) MB) and update this folder?`n`nSettings, saves, shader cache and logs stay. The launcher closes and opens again when it is done; the first start after an update builds the shaders again.")) { return }
-    if (!(Save-Changes)) { return }
-    # the update replaces the program folder, this script's own too: it runs from a copy
-    $copy = Join-Path $env:TEMP "larp-update-$(Get-Random).ps1"; Copy-Item -LiteralPath $script -Destination $copy
-    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$copy`"", '-Root', "`"$Root`"", '-Url', "`"$($u.url)`"", '-Tag', "`"$($u.new)`"")
-    if ($u.sha) { $a += @('-Sha256', $u.sha) }
-    Start-Process powershell -ArgumentList $a
-    $win.Close()
+function Offer-ViceUpdate($offer) {
+    if (!(Ask "Install Vice City UI $($offer.new) from bizzlebug/larp-vice-city-ui? You have $viceVersion. Only launcher scripts will be backed up and replaced. The launcher will close.")) {return}
+    if (!(Save-Changes)) {return}
+    $temp=[IO.Path]::GetTempFileName()
+    try {
+        $ui.Update.IsEnabled=$false
+        Invoke-WebRequest -UseBasicParsing -Uri $offer.url -OutFile $temp -TimeoutSec 30 -ErrorAction Stop
+        $backup=Install-ViceScripts $temp $offer
+        Say "Updated to $($offer.new). Reopen with your usual shortcut. Backup saved in $backup"
+        $win.Close()
+    } catch { Say "Update failed. $($_.Exception.Message)" }
+    finally { [IO.File]::Delete($temp);$ui.Update.IsEnabled=$true }
 }
-$ui.Update.Add_Click({ Check-Update })
+$script:viceTimer=New-Object Windows.Threading.DispatcherTimer
+$viceTimer.Interval=[TimeSpan]::FromMilliseconds(300)
+function Check-Update([bool]$quiet=$false) {
+    if(Test-Path -LiteralPath $disableFlag){if(!$quiet){Say 'Updates disabled by no-update.txt.'};return}
+    if($viceTimer.IsEnabled){return}
+    $script:viceQuiet=$quiet
+    $script:viceOffer=$null
+    $ui.Update.Content='Checking GitHub...'
+    $ui.Update.IsEnabled=$false
+    $script:viceWeb=New-Object Net.WebClient
+    $viceWeb.Headers['User-Agent']='ViceCityUI'
+    $script:viceTask=$viceWeb.DownloadStringTaskAsync([uri]$updateApi)
+    $script:viceUntil=[datetime]::UtcNow.AddSeconds(15)
+    $viceTimer.Start()
+}
+$viceTimer.Add_Tick({
+    if(!$viceTask.IsCompleted -and [datetime]::UtcNow -lt $viceUntil){return}
+    $viceTimer.Stop()
+    $ui.Update.IsEnabled=$true
+    $ui.Update.Content='Check for updates'
+    try {
+        if(!$viceTask.IsCompleted){$viceWeb.CancelAsync();throw 'GitHub timed out.'}
+        $items=ConvertFrom-Json -InputObject ($viceTask.GetAwaiter().GetResult()) -ErrorAction Stop
+        $found=Select-ViceRelease $items $previewMenu.IsChecked
+        if($found -is [string]){$ui.Update.ToolTip="$found Right-click for preview releases.";if(!$viceQuiet){Say $found};return}
+        $script:viceOffer=$found
+        $ui.Update.Content="Update to $($found.new)"
+        $ui.Update.ToolTip="Vice City UI $($found.new) is available on GitHub."
+        if(!$viceQuiet){Offer-ViceUpdate $found}
+    } catch {
+        $ui.Update.ToolTip="GitHub check failed. $($_.Exception.Message)"
+        if(!$viceQuiet){Say $ui.Update.ToolTip}
+    } finally {$viceWeb.Dispose()}
+})
+$ui.Update.ContextMenu=New-Object Windows.Controls.ContextMenu
+$previewMenu=New-Object Windows.Controls.MenuItem
+$previewMenu.Header='Include preview releases'
+$previewMenu.IsCheckable=$true
+$previewMenu.IsChecked=Test-Path -LiteralPath $previewFlag
+$previewMenu.Add_Click({
+    try {
+        if($previewMenu.IsChecked){[IO.File]::WriteAllText($previewFlag,'preview')}else{[IO.File]::Delete($previewFlag)}
+        Check-Update $true
+    } catch {$previewMenu.IsChecked=Test-Path -LiteralPath $previewFlag;Say $_.Exception.Message}
+})
+[void]$ui.Update.ContextMenu.Items.Add($previewMenu)
+$ui.Update.Add_Click({if($script:viceOffer){Offer-ViceUpdate $script:viceOffer}else{Check-Update}})
+$win.Add_Closed({if($viceTimer.IsEnabled){$viceTimer.Stop();$viceWeb.CancelAsync();$viceWeb.Dispose()}})
+
 $win.Icon = $win.Resources['Mark']
 # the project's picture, logo.png beside this file, in place of the drawn mark where it is there
 $logoFile = Join-Path $PSScriptRoot 'logo.png'
@@ -2037,6 +2147,7 @@ if ($Shot) {
         $win.Close()
     })
 } else {
+    $win.Add_ContentRendered({ Check-Update $true })
     $script:sizeTask = [LarpLauncher3.Native]::DirSizeAsync((Cache-Dir)); $timer.Start()
     if ($OpenOn) { $win.Add_ContentRendered({ foreach ($n in $ui.Nav.Children) { if ($n -is [Windows.Controls.RadioButton] -and $n.Tag -eq $OpenOn) { $n.IsChecked = $true } } }) }
 }

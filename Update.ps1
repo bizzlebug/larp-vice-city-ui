@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 if(!$InstallRoot){
     Add-Type -AssemblyName System.Windows.Forms
     $dialog=New-Object Windows.Forms.FolderBrowserDialog
-    $dialog.Description='Choose your standard 1.5.8 or 1.5.9 folder containing launcher.cmd, bin and vice-city'
+    $dialog.Description='Choose your standard 1.5.8, 1.5.9 or Preview 1 folder containing launcher.cmd, bin and vice-city'
     $dialog.ShowNewFolderButton=$false
     try {
         if($dialog.ShowDialog() -ne 'OK'){return}
@@ -17,7 +17,7 @@ $hashes=@{
     'launcher2.ps1'='93F8ACDDCDF11CE8CCABC083D5625A8A7FB89A5F449CCA73B9DB02A4166F5092'
     'vice-launch.ps1'='871CAC74C8162B756467E6EC3504DC60CDC79DA924CA56A1657B392345D10741'
 }
-$backup=Join-Path $root 'vice-city-ui-before-160-preview1'
+$backup=Join-Path $root 'vice-city-ui-before-160-preview2'
 $prior=if($Rollback){$backup}else{$root}
 $version='1.5.8'
 if((Digest "$prior/bin/launcher2.ps1") -eq 'AB09601D7C358409D3341C81FD65E563D3E29E53DDE38EA1FFD6A942BC040577'){
@@ -26,6 +26,10 @@ if((Digest "$prior/bin/launcher2.ps1") -eq 'AB09601D7C358409D3341C81FD65E563D3E2
         'launcher2.ps1'='AB09601D7C358409D3341C81FD65E563D3E29E53DDE38EA1FFD6A942BC040577'
         'vice-launch.ps1'='E9C829D074AF32819A0FCB0EAE09C17C33770D16D2E7B16BE95524B5D9055AB1'
     }
+}
+if((Digest "$prior/bin/launcher2.ps1") -eq 'B8ABE6BA89A6C3FA4F905117DA8135D41169E8334760CAD5B8E0341968F52D6A'){
+    $version='1.6.0 Preview 1'
+    $hashes=@{'launcher2.ps1'='B8ABE6BA89A6C3FA4F905117DA8135D41169E8334760CAD5B8E0341968F52D6A';'vice-launch.ps1'='1E2F340A6C0903A0AB539EC82C19B2B6F98F5CBD87B7E913454CD3E6B017D936'}
 }
 $guard='bin\launcher2.ps1.vice-original.hash'
 $files=@()
@@ -76,4 +80,4 @@ try{
     foreach($path in $files){[IO.File]::Copy("$undo\$path","$root\$path",$true)}
     throw
 }
-if($Rollback){"Restored the original $version scripts."}else{'Updated the launcher to 1.6.0 Preview 1. Use your existing shortcut.'}
+if($Rollback){"Restored the original $version scripts."}else{'Updated the launcher to 1.6.0 Preview 2. Use your existing shortcut.'}
