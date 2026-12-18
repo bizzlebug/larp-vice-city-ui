@@ -130,6 +130,7 @@ $mine.exp_native_settings = 'off'
 $mine.exp_latency = 'default'
 $mine.exp_trainer = 'off'
 $mine.exp_otter = 'off'
+$mine.exp_otter_mods = 'off'
 $mine.exp_leonida = 'off'
 $mine.exp_spotify = 'off'
 $mine.exp_ds_speaker = 'off'
@@ -165,6 +166,7 @@ $choices = @{
     exp_latency = 'default','proxy','amd','amd4','amd31','xell'
     exp_trainer = 'off','on'
     exp_otter = 'off','on'
+    exp_otter_mods = 'off','on'
     exp_leonida = 'off','on'
     exp_spotify = 'off','on'
     exp_ds_speaker = 'off','on'
@@ -663,6 +665,13 @@ function Enable-Otter161 {
     if(!(Test-Path "$data\aco") -or !(Test-Path $plugin) -or (Get-FileHash $plugin).Hash -ne $sha){throw 'Existing OtterRR installation incomplete or modified. No files replaced.'}
     $env:LARP_OTTER='1'
     $env:LARP_NO_MODS='1'
+    if ($mine.exp_otter_mods -eq 'on') {
+        foreach ($dir in @("$here\mods",$mapFolder,"$env:LOCALAPPDATA\larp\mods")) {
+            if (Test-Path -LiteralPath (Join-Path $dir 'OtterRR.asi')) { throw 'Duplicate OtterRR.asi in mods. Keep only the bridge copy in bin.' }
+        }
+        $env:LARP_NO_MODS='0'
+        Write-Host 'OtterRR with installed mods enabled.'
+    }
     Write-Host 'OtterRR requested. Verify recorded counters in logs\play.log.'
 }
 function Set-Optional161 {

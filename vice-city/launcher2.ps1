@@ -219,7 +219,8 @@ $expTab = [pscustomobject]@{
         [pscustomobject]@{
             name='Story mode and rendering'; rows=@(
                 (Camera-Option 'exp_trainer' 'Story trainer · Insert' 'ViceMenu with ViceHook. Downloads the verified trainer pack if needed. Use a separate save. Turn off Spotify, Leonida and OtterRR. Skipped in benchmarks.' 'off')
-                (Camera-Option 'exp_otter' 'OtterRR · local bridge only' 'Experimental. Standard builds cannot run this. Requires the OtterRR D3D12 runtime, supported local weights and FSR upscaling. Downloads OtterRR 2.0.1 on first Play. Disable all mods. Skipped in benchmarks.' 'off')
+                (Camera-Option 'exp_otter' 'OtterRR · local bridge only' 'Experimental. Standard builds cannot run this. Requires the OtterRR D3D12 runtime, supported local weights and FSR upscaling. Downloads OtterRR 2.0.1 on first Play. Mods disabled by default. Skipped in benchmarks.' 'off')
+                (Camera-Option 'exp_otter_mods' 'Allow mods with OtterRR' 'Experimental. Loads all installed DLL and ASI mods when OtterRR is on, overriding NO_MODS. Only use trusted mods. Keep Trainer, Spotify and Leonida off.' 'off')
             )
         }
         [pscustomobject]@{
@@ -808,7 +809,7 @@ function Keys-Of([string]$v) { @($v -split ',' | ForEach-Object { $_.Trim().ToUp
           <Button x:Name="CapClose" Style="{StaticResource Cap}" Content="&#x2715;" ToolTip="Close"/>
         </StackPanel>
         <Image x:Name="LogoSmall" Source="{StaticResource Mark}" Width="16" Height="16" Margin="12,0,0,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-        <TextBlock Text="LARP AMD   /   Vice City UI 1.6.1" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+        <TextBlock Text="LARP AMD   /   Vice City UI 1.6.2" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
       </DockPanel>
     </Border>
     <Grid Grid.Row="1">
@@ -874,7 +875,7 @@ $ui.CapMin.Add_Click({ $win.WindowState = 'Minimized' })
 $ui.CapMax.Add_Click({ $win.WindowState = $(if ($win.WindowState -eq 'Maximized') { 'Normal' } else { 'Maximized' }) })
 $ui.CapClose.Add_Click({ $win.Close() })
 # Vice City UI release discovery. Only the two launcher scripts can be replaced.
-$viceVersion = '1.6.1'
+$viceVersion = '1.6.2'
 $releasesPage = 'https://github.com/bizzlebug/larp-vice-city-ui/releases'
 $updateApi = 'https://api.github.com/repos/bizzlebug/larp-vice-city-ui/releases?per_page=30'
 $previewFlag = Join-Path $Root 'vice-previews.txt'
@@ -930,7 +931,7 @@ function Install-ViceScripts($zip,$offer) {
     if ((Get-FileHash "$Root\bin\$name").Hash -ne (Get-FileHash "$Root\vice-city\$name").Hash){throw 'Local launcher copies differ. Update cancelled.'}
     }
     if ((Get-Content "$Root\$guard" -Raw).Trim() -ne (Get-FileHash "$Root\bin\launcher2.ps1").Hash){throw 'Launcher restore hash mismatch.'}
-    if ((Get-FileHash "$Root\bin\larp-vice.exe").Hash -notin @('FAD8C855468045EC75FB4E304348F51DD058607ED83859A82D726B0F9627464E','1D7C3E0B74B17CBDC57FE70755AEC5C000482E1128EA3213D342BC50140B5D27','0CB5D6046639A13EB979EB71A3A8412A2CE0FDEA3B9E6DCA83D189995BAE7A51')){throw 'This build needs a separate updater.'}
+    if ((Get-FileHash "$Root\bin\larp-vice.exe").Hash -notin @('5EE4F504908271965D4CD542F7171F1B7301F3FADFA090D76500F78E3EFD75C2','FAD8C855468045EC75FB4E304348F51DD058607ED83859A82D726B0F9627464E','1D7C3E0B74B17CBDC57FE70755AEC5C000482E1128EA3213D342BC50140B5D27','0CB5D6046639A13EB979EB71A3A8412A2CE0FDEA3B9E6DCA83D189995BAE7A51')){throw 'This build needs a separate updater.'}
     foreach($flag in 'spotify\managed.txt','leonida-1.18\session.txt'){if(Test-Path "$Root\vice-city\$flag"){throw 'Close the plugin session first.'}}
     $archive=[IO.Compression.ZipFile]::OpenRead($zip)
     $payload=@{}
@@ -1952,7 +1953,7 @@ $latencyReport = Get-LastLatencyReport (Join-Path $Root "logs\play.log")
 function Show-Experiments {
     $active = @($expRows | Where-Object { $values[(Row-Id $_)] -ne 'off' })
     if ($values['launcher:exp_latency'] -ne 'default') { $active += 'latency' }
-    foreach ($extra in 'exp_spotify','exp_leonida','exp_trainer','exp_otter') { if ($values['launcher:' + $extra] -eq 'on') { $active += $extra } }
+    foreach ($extra in 'exp_spotify','exp_leonida','exp_trainer','exp_otter','exp_otter_mods') { if ($values['launcher:' + $extra] -eq 'on') { $active += $extra } }
     $summary = switch ($active.Count) {
         0 { 'All experiments off' }
         1 { '1 experiment selected' }
@@ -1963,6 +1964,7 @@ function Show-Experiments {
         $values['launcher:exp_latency'] = 'default'
         $values['launcher:exp_trainer'] = 'off'
         $values['launcher:exp_otter'] = 'off'
+        $values['launcher:exp_otter_mods'] = 'off'
         $values['launcher:exp_leonida'] = 'off'
         $values['launcher:exp_spotify'] = 'off'
         $values['launcher:exp_ds_police_radio'] = 'off'
